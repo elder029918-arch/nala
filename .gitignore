@@ -1,0 +1,16 @@
+# Material de análisis de terceros: nunca subir
+extraido/
+
+# Node / Vite
+node_modules/
+dist/
+*.log
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# Secretos locales
+*.key
+*.pfx
+.env*
