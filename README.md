@@ -44,6 +44,31 @@ npm run release        # tests + build + release/NalaSetup.exe
   antes, opción de pausar la música; página apagada por defecto, se activa en Ajustes → Páginas) y
   página de widgets (dos a elegir: batería, agua, tareas, esta semana, próxima oración, foco, reloj
   mundial, fase lunar, cuenta atrás y cielo).
+- **Fase 7:** notificaciones de Windows en el notch (píldora de 6 s, clic para abrir la app, vista
+  previa opcional; nunca se guardan), página **Hoy** (últimas notificaciones y resumen de la semana),
+  actualizaciones automáticas firmadas, tarjeta de **Novedades** y sección **Acerca de**.
+
+## Activar las notificaciones (una vez por PC)
+
+Windows solo deja leer las notificaciones a apps con identidad de paquete. Nala la obtiene con un
+paquete "sparse" firmado con un certificado tuyo:
+
+1. En una terminal: `npm run notify-setup` (crea el certificado `CN=Nala Elder` y lo marca como de
+   confianza; Windows pide permiso de administrador).
+2. Vuelve a generar e instalar Nala (`npm run release` y ejecuta `NalaSetup.exe`).
+3. Abre Ajustes → Notificaciones y pulsa **Pedir permiso**.
+
+## Activar las actualizaciones (tu parte)
+
+1. Genera la clave: `npx tauri signer generate -w %USERPROFILE%\.tauri
+ala.key` (guarda la
+   contraseña; sin ella no podrás publicar más versiones).
+2. Copia la clave pública (el contenido de `nala.key.pub`) en `src-tauri/updater.pub`.
+3. Antes de `npm run release`, define `TAURI_SIGNING_PRIVATE_KEY` (ruta o contenido de `nala.key`) y
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Sin ellas el release compila igual, pero sin firmar y sin
+   actualizaciones.
+4. Crea una release en GitHub con la etiqueta `v0.7.0` y sube `release/NalaSetup.exe` y
+   `release/latest.json`. Las versiones instaladas buscan ahí cada 6 h.
 
 ## Conectar Groq (tu parte)
 
