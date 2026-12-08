@@ -57,7 +57,7 @@
     {#each AI_MODELS as m (m)}<option value={m}>{m}</option>{/each}
   </select>
 </Row>
-<p class="note">Las matemáticas (<code>12 × 7 =</code>) funcionan sin conexión. Las divisas (<code>100 usd a mxn =</code>) usan Frankfurter u open.er-api.com. La conexión con Groq se completa en <code>src-tauri/src/ai/groq.rs</code>.</p>
+<p class="note">Las matemáticas (<code>12 × 7 =</code>) funcionan sin conexión. Las divisas (<code>100 usd a mxn =</code>) usan Frankfurter u open.er-api.com.</p>
 
 <style>
   kbd { border: 1px solid rgba(127, 127, 127, 0.5); border-radius: 4px; padding: 0 5px; font-size: 12px; }

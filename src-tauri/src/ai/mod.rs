@@ -69,7 +69,7 @@ pub struct AiStatus {
 fn provider_for(kind: AiProviderKind) -> Result<Box<dyn AiProvider>, AiError> {
     match kind {
         AiProviderKind::Mock => Ok(Box::new(mock::MockProvider::default())),
-        AiProviderKind::Groq => key::load(&data_dir()).map(|k| Box::new(groq::GroqProvider { key: k }) as Box<dyn AiProvider>).ok_or(AiError::NoKey),
+        AiProviderKind::Groq => key::load(&data_dir()).map(|k| Box::new(groq::GroqProvider::new(k)) as Box<dyn AiProvider>).ok_or(AiError::NoKey),
     }
 }
 
@@ -87,9 +87,8 @@ pub async fn ai_set_key(key: String) -> Result<String, String> {
         let dir = data_dir();
         key::save(&dir, &key)?;
         let clean = key::clean(&key).unwrap_or_default();
-        match (groq::GroqProvider { key: clean }).validate_key() {
+        match groq::GroqProvider::new(clean).validate_key() {
             Ok(()) => Ok("Clave guardada y comprobada".to_string()),
-            Err(AiError::NotImplemented) => Ok("Clave guardada. Se comprobará cuando completes groq.rs".to_string()),
             Err(AiError::InvalidKey) => {
                 key::clear(&dir);
                 Err(AiError::InvalidKey.message().to_string())

@@ -73,14 +73,11 @@ paquete "sparse" firmado con un certificado tuyo:
 4. Crea una release en GitHub con la etiqueta `v0.7.0` y sube `release/NalaSetup.exe` y
    `release/latest.json`. Las versiones instaladas buscan ahí cada 6 h.
 
-## Conectar Groq (tu parte)
+## Conectar Groq
 
-Todo lo que rodea a la API está hecho: clave cifrada con DPAPI, modelo en Ajustes, errores claros y
-streaming en el notch. Falta la petición HTTP: abre
-[`src-tauri/src/ai/groq.rs`](src-tauri/src/ai/groq.rs) y completa los dos `TODO(Elder)` (`stream` y
-`validate_key`); el comentario trae el formato de la petición y de las líneas SSE, y
-`ai/sse.rs::parse_line` ya las interpreta. Mientras tanto, elige el proveedor "Prueba (sin red)" en
-Ajustes → Pregúntale a Nala para probar el chat de punta a punta.
+Pega tu clave de Groq en Ajustes → Pregúntale a Nala: Nala la comprueba, la guarda cifrada con DPAPI
+y ya puedes preguntar en el chat y hablarle por voz. La clave nunca sale de la parte nativa de Nala
+ni se escribe en ningún registro.
 
 ## Instalar
 

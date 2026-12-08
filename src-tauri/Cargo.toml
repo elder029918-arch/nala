@@ -72,4 +72,5 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
+tiny_http = "0.12"
 tempfile = "3"

@@ -15,7 +15,6 @@ pub enum AiError {
     InvalidKey,
     Blocked,
     NoKey,
-    NotImplemented,
     Other,
 }
 
@@ -28,7 +27,6 @@ impl AiError {
             AiError::InvalidKey => "La clave de Groq no es válida",
             AiError::Blocked => "La red bloqueó la conexión con Groq",
             AiError::NoKey => "Pega tu clave de Groq en Ajustes → Pregúntale a Nala",
-            AiError::NotImplemented => "Falta completar groq.rs (TODO de Elder)",
             AiError::Other => "Algo salió mal; inténtalo de nuevo",
         }
     }
@@ -62,7 +60,6 @@ mod tests {
         assert_eq!(AiError::InvalidKey.message(), "La clave de Groq no es válida");
         assert_eq!(AiError::Blocked.message(), "La red bloqueó la conexión con Groq");
         assert_eq!(AiError::NoKey.message(), "Pega tu clave de Groq en Ajustes → Pregúntale a Nala");
-        assert_eq!(AiError::NotImplemented.message(), "Falta completar groq.rs (TODO de Elder)");
         assert_eq!(AiError::Other.message(), "Algo salió mal; inténtalo de nuevo");
     }
 
