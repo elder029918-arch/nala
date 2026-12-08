@@ -52,6 +52,8 @@ pub enum OpenOn {
 pub enum Ring {
     #[default]
     Battery,
+    Water,
+    Tasks,
     None,
 }
 
@@ -89,7 +91,7 @@ pub struct PageEntry {
 }
 
 fn default_pages() -> Vec<PageEntry> {
-    ["music", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
+    ["music", "pomodoro", "todo", "water", "calendar", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
 }
 
 /// Valores permitidos de "mostrar letras antes" (ms).
@@ -136,6 +138,74 @@ impl Default for HudSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PomodoroSettings {
+    pub focus_min: u32,
+    pub short_min: u32,
+    pub long_min: u32,
+    pub sessions_per_round: u32,
+}
+
+impl Default for PomodoroSettings {
+    fn default() -> Self {
+        Self { focus_min: 25, short_min: 5, long_min: 15, sessions_per_round: 4 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WaterSettings {
+    pub enabled: bool,
+    pub goal_ml: u32,
+    pub bottle_ml: u32,
+    pub start_hour: u32,
+    pub end_hour: u32,
+}
+
+impl Default for WaterSettings {
+    fn default() -> Self {
+        Self { enabled: true, goal_ml: 2000, bottle_ml: 500, start_hour: 9, end_hour: 21 }
+    }
+}
+
+/// Valores permitidos del aviso antes de acabar una tarea (min).
+pub const TODO_LEAD_STEPS: [u32; 3] = [5, 10, 15];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct TodoSettings {
+    pub reminder_lead_min: u32,
+}
+
+impl Default for TodoSettings {
+    fn default() -> Self {
+        Self { reminder_lead_min: 10 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum WeekStart {
+    #[default]
+    Monday,
+    Sunday,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CalendarSettings {
+    pub ical_url: String,
+    pub week_start: WeekStart,
+    pub reminder_min: u32,
+}
+
+impl Default for CalendarSettings {
+    fn default() -> Self {
+        Self { ical_url: String::new(), week_start: WeekStart::Monday, reminder_min: 10 }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -160,6 +230,11 @@ pub struct Settings {
     pub show_clock: bool,
     pub music: MusicSettings,
     pub hud: HudSettings,
+    pub reminder_sounds: bool,
+    pub pomodoro: PomodoroSettings,
+    pub water: WaterSettings,
+    pub todo: TodoSettings,
+    pub calendar: CalendarSettings,
 }
 
 impl Default for Settings {
@@ -186,6 +261,11 @@ impl Default for Settings {
             show_clock: true,
             music: MusicSettings::default(),
             hud: HudSettings::default(),
+            reminder_sounds: true,
+            pomodoro: PomodoroSettings::default(),
+            water: WaterSettings::default(),
+            todo: TodoSettings::default(),
+            calendar: CalendarSettings::default(),
         }
     }
 }
@@ -208,6 +288,23 @@ pub fn sanitize(mut s: Settings) -> Settings {
     let lead = s.music.lyrics_lead_ms;
     s.music.lyrics_lead_ms =
         *LYRICS_LEAD_STEPS.iter().rev().min_by_key(|v| (**v as i64 - lead as i64).abs()).unwrap();
+    let p = &mut s.pomodoro;
+    p.focus_min = p.focus_min.clamp(1, 120);
+    p.short_min = p.short_min.clamp(1, 60);
+    p.long_min = p.long_min.clamp(1, 60);
+    p.sessions_per_round = p.sessions_per_round.clamp(2, 8);
+    let w = &mut s.water;
+    w.goal_ml = w.goal_ml.clamp(1500, 3000);
+    w.bottle_ml = w.bottle_ml.clamp(100, 2000);
+    if w.start_hour > 23 || w.end_hour > 23 || w.end_hour <= w.start_hour {
+        w.start_hour = 9;
+        w.end_hour = 21;
+    }
+    let lead = s.todo.reminder_lead_min;
+    s.todo.reminder_lead_min =
+        *TODO_LEAD_STEPS.iter().rev().min_by_key(|v| (**v as i64 - lead as i64).abs()).unwrap();
+    s.calendar.reminder_min = s.calendar.reminder_min.min(120);
+    s.calendar.ical_url = s.calendar.ical_url.trim().to_string();
     let mut seen = std::collections::HashSet::new();
     s.pages.retain(|p| seen.insert(p.id.clone()));
     s
@@ -395,7 +492,58 @@ mod tests {
         assert_eq!(s.music.lyrics_lead_ms, 0);
         assert_eq!(s.hud, HudSettings::default());
         assert!(s.hud.volume && s.hud.bluetooth);
-        assert_eq!(s.pages.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["music", "home"]);
+        assert_eq!(s.pages, default_pages());
         assert!(s.page_icons && s.show_clock);
+    }
+
+    #[test]
+    fn pomodoro_clamped() {
+        let mut s = Settings::default();
+        assert_eq!(s.pomodoro, PomodoroSettings { focus_min: 25, short_min: 5, long_min: 15, sessions_per_round: 4 });
+        s.pomodoro = PomodoroSettings { focus_min: 0, short_min: 999, long_min: 0, sessions_per_round: 20 };
+        let p = sanitize(s).pomodoro;
+        assert_eq!((p.focus_min, p.short_min, p.long_min, p.sessions_per_round), (1, 60, 1, 8));
+    }
+
+    #[test]
+    fn water_hours_fixed_when_inverted() {
+        let mut s = Settings::default();
+        assert_eq!((s.water.goal_ml, s.water.bottle_ml, s.water.start_hour, s.water.end_hour), (2000, 500, 9, 21));
+        s.water.start_hour = 22;
+        s.water.end_hour = 8;
+        s.water.goal_ml = 9000;
+        s.water.bottle_ml = 10;
+        let w = sanitize(s).water;
+        assert_eq!((w.start_hour, w.end_hour, w.goal_ml, w.bottle_ml), (9, 21, 3000, 100));
+    }
+
+    #[test]
+    fn todo_lead_snaps() {
+        let mut s = Settings::default();
+        assert_eq!(s.todo.reminder_lead_min, 10);
+        s.todo.reminder_lead_min = 13;
+        assert_eq!(sanitize(s.clone()).todo.reminder_lead_min, 15);
+        s.todo.reminder_lead_min = 1;
+        assert_eq!(sanitize(s).todo.reminder_lead_min, 5);
+    }
+
+    #[test]
+    fn ring_accepts_water_and_tasks() {
+        let s: Settings = serde_json::from_str(r#"{"ring":"water"}"#).unwrap();
+        assert_eq!(s.ring, Ring::Water);
+        let s: Settings = serde_json::from_str(r#"{"ring":"tasks"}"#).unwrap();
+        assert_eq!(s.ring, Ring::Tasks);
+    }
+
+    #[test]
+    fn calendar_defaults_and_pages_include_phase3() {
+        let s = Settings::default();
+        assert_eq!(s.calendar, CalendarSettings { ical_url: String::new(), week_start: WeekStart::Monday, reminder_min: 10 });
+        assert!(s.reminder_sounds);
+        let ids: Vec<_> = s.pages.iter().map(|p| p.id.as_str()).collect();
+        assert_eq!(ids, ["music", "pomodoro", "todo", "water", "calendar", "home"]);
+        let mut c = Settings::default();
+        c.calendar.reminder_min = 500;
+        assert_eq!(sanitize(c).calendar.reminder_min, 120);
     }
 }

@@ -6,7 +6,8 @@ import { writable } from 'svelte/store';
 export type NotchSize = 'small' | 'medium' | 'large' | 'extraLarge';
 export type Attach = 'joined' | 'floating';
 export type OpenOn = 'hover' | 'click';
-export type Ring = 'battery' | 'none';
+export type Ring = 'battery' | 'water' | 'tasks' | 'none';
+export type WeekStart = 'monday' | 'sunday';
 
 export interface MascotSettings {
   enabled: boolean;
@@ -42,6 +43,31 @@ export interface HudSettings {
   bluetooth: boolean;
 }
 
+export interface PomodoroSettings {
+  focusMin: number;
+  shortMin: number;
+  longMin: number;
+  sessionsPerRound: number;
+}
+
+export interface WaterSettings {
+  enabled: boolean;
+  goalMl: number;
+  bottleMl: number;
+  startHour: number;
+  endHour: number;
+}
+
+export interface TodoSettings {
+  reminderLeadMin: 5 | 10 | 15;
+}
+
+export interface CalendarSettings {
+  icalUrl: string;
+  weekStart: WeekStart;
+  reminderMin: number;
+}
+
 export interface Settings {
   version: number;
   userName: string;
@@ -64,6 +90,11 @@ export interface Settings {
   showClock: boolean;
   music: MusicSettings;
   hud: HudSettings;
+  reminderSounds: boolean;
+  pomodoro: PomodoroSettings;
+  water: WaterSettings;
+  todo: TodoSettings;
+  calendar: CalendarSettings;
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -110,14 +141,16 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
-  pages: [
-    { id: 'music', enabled: true },
-    { id: 'home', enabled: true },
-  ],
+  pages: ['music', 'pomodoro', 'todo', 'water', 'calendar', 'home'].map((id) => ({ id, enabled: true })),
   pageIcons: true,
   showClock: true,
   music: { ...defaultMusicSettings },
   hud: { ...defaultHudSettings },
+  reminderSounds: true,
+  pomodoro: { focusMin: 25, shortMin: 5, longMin: 15, sessionsPerRound: 4 },
+  water: { enabled: true, goalMl: 2000, bottleMl: 500, startHour: 9, endHour: 21 },
+  todo: { reminderLeadMin: 10 },
+  calendar: { icalUrl: '', weekStart: 'monday', reminderMin: 10 },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

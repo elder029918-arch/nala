@@ -6,6 +6,7 @@ mod media;
 mod notch;
 mod presence;
 mod settings;
+mod store;
 mod tray;
 mod windows_mgr;
 
@@ -40,7 +41,9 @@ pub fn run() {
             windows_mgr::open_settings_cmd,
             media::get_media,
             media::media_control,
-            lyrics::fetch_lyrics
+            lyrics::fetch_lyrics,
+            store::load_data,
+            store::save_data
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
