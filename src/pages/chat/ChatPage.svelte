@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
-  import { chat, aiStatus, chatRequest, refreshAiStatus, send, newChat, translate } from '../../features/chat/store';
+  import { chat, aiStatus, chatRequest, claimRequest, refreshAiStatus, send, newChat, translate } from '../../features/chat/store';
   import { typingField, focusTyping } from '../../notch/typing';
   import Translate from './Translate.svelte';
 
@@ -11,7 +11,6 @@
   let list = $state<HTMLDivElement>();
   let notice = $state<string | null>(null);
   let copied = $state(false);
-  let handled = 0;
 
   const stop = (e: Event) => e.stopPropagation();
   const NEEDS_CHAT = 'Configura el chat en Ajustes → Pregúntale a Nala';
@@ -23,11 +22,10 @@
   // Peticiones de fuera: atajo Ctrl+Alt+Space o botones del OCR.
   $effect(() => {
     const req = $chatRequest;
-    if (!req || req.n === handled) return;
-    handled = req.n;
+    if (!req || !claimRequest(req.n)) return;
     if (req.mode === 'translate') {
       mode = 'translate';
-      translate(req.text, 'es');
+      translate(req.text, 'es', true);
     } else {
       mode = 'chat';
       if (req.mode === 'ask') text = `Sobre este texto: «${req.text}» `;

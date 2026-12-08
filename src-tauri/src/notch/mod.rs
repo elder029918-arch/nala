@@ -10,7 +10,7 @@ use geometry::{MonitorInfo, NOTCH_WINDOW_BASE, Rect, monitors_changed, pick_moni
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 use crate::settings::SettingsState;
@@ -39,6 +39,29 @@ pub struct NotchState {
     glass: Mutex<Option<glass::GlassMode>>,
     /// Modo teclado activo: al recolocar o volver a mostrar no se repone WS_EX_NOACTIVATE.
     keyboard: AtomicBool,
+    /// Mostrado a petición (atajo): la pantalla completa no lo oculta hasta este instante.
+    forced_until: Mutex<Option<Instant>>,
+}
+
+/// Cuánto tiempo respeta la pantalla completa un notch que el usuario ha pedido con un atajo.
+const FORCED_SHOW: Duration = Duration::from_secs(10);
+
+/// ¿Hay que ocultar el notch? No si el usuario lo ha llamado o está escribiendo en él.
+fn should_hide(hide_setting: bool, fullscreen: bool, forced: bool, keyboard: bool) -> bool {
+    hide_setting && fullscreen && !forced && !keyboard
+}
+
+/// Muestra el notch a petición del usuario (atajos), aunque haya algo a pantalla completa.
+pub fn show_requested(app: &AppHandle) {
+    let Some(win) = notch_window(app) else { return };
+    let state = app.state::<NotchState>();
+    *state.forced_until.lock().unwrap() = Some(Instant::now() + FORCED_SHOW);
+    let was_hidden = state.hidden.swap(false, Ordering::Relaxed);
+    let _ = win.show();
+    apply_no_activate(&win);
+    if was_hidden {
+        let _ = app.emit("nala://fullscreen", false);
+    }
 }
 
 fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -207,7 +230,6 @@ fn spawn_cursor_thread(app: AppHandle) {
 /// los monitores, su resolución o su escalado.
 fn spawn_fullscreen_thread(app: AppHandle) {
     thread::spawn(move || {
-        let mut hidden = false;
         let mut tick: u64 = 0;
         loop {
             thread::sleep(Duration::from_secs(1));
@@ -223,9 +245,10 @@ fn spawn_fullscreen_thread(app: AppHandle) {
                 }
             }
             let hide_setting = app.state::<SettingsState>().0.lock().unwrap().hide_in_fullscreen;
-            let full = hide_setting && is_foreground_fullscreen(&app, &state);
-            if full != hidden {
-                hidden = full;
+            let forced = state.forced_until.lock().unwrap().is_some_and(|t| Instant::now() < t);
+            let keyboard = state.keyboard.load(Ordering::Relaxed);
+            let full = should_hide(hide_setting, is_foreground_fullscreen(&app, &state), forced, keyboard);
+            if full != state.hidden.load(Ordering::Relaxed) {
                 state.hidden.store(full, Ordering::Relaxed);
                 if let Some(win) = notch_window(&app) {
                     if full {
@@ -266,4 +289,18 @@ fn is_foreground_fullscreen(app: &AppHandle, state: &NotchState) -> bool {
 #[cfg(not(windows))]
 fn is_foreground_fullscreen(_: &AppHandle, _: &NotchState) -> bool {
     false
+}
+
+#[cfg(test)]
+mod show_tests {
+    use super::*;
+
+    #[test]
+    fn fullscreen_does_not_hide_a_notch_the_user_summoned() {
+        assert!(should_hide(true, true, false, false));
+        assert!(!should_hide(false, true, false, false), "ajuste apagado");
+        assert!(!should_hide(true, false, false, false), "sin pantalla completa");
+        assert!(!should_hide(true, true, true, false), "mostrado con el atajo");
+        assert!(!should_hide(true, true, false, true), "escribiendo en el notch");
+    }
 }

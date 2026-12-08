@@ -19,6 +19,7 @@
   import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
   import { onMount, untrack } from 'svelte';
+  import { get } from 'svelte/store';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { dropPaths } from '../features/shelf/store';
   import OcrCard from './OcrCard.svelte';
@@ -111,8 +112,15 @@
   $effect(() => {
     if (!$typing && !dragging && !$ocr && open && !hovered && $settings.openOn === 'hover') {
       clearTimeout(timer);
-      timer = setTimeout(() => (open = false), CLOSE_DELAY_MS);
+      // Se vuelve a comprobar al vencer: entretanto pudo empezar a escribir (atajo del chat).
+      timer = setTimeout(() => {
+        if (!get(typing) && !dragging && !get(ocr) && !hovered) open = false;
+      }, CLOSE_DELAY_MS);
     }
+  });
+  // Empezar a escribir cancela cualquier cierre pendiente.
+  $effect(() => {
+    if ($typing) clearTimeout(timer);
   });
 
   function handle(ev: OpenEvent): void {

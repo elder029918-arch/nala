@@ -1,4 +1,4 @@
-import { applyAiEvent, fxAnswer, startAnswer, toApi, type ChatState } from './logic';
+import { applyAiEvent, fxAnswer, localAnswer, startAnswer, toApi, claimOnce, type ChatState } from './logic';
 
 const empty: ChatState = { messages: [], pendingId: null };
 
@@ -38,4 +38,33 @@ test('respuesta de divisas con fecha, y aviso si la tasa es vieja o falta', () =
   expect(fxAnswer({ amount: 100, from: 'USD', to: 'MXN' }, { ...rates, stale: true })).toContain('sin conexión');
   expect(fxAnswer({ amount: 1, from: 'USD', to: 'XYZ' }, rates)).toBe('No tengo la tasa de USD a XYZ');
   expect(fxAnswer({ amount: 5, from: 'USD', to: 'USD' }, rates)).toBe('5,00 USD = 5,00 USD');
+});
+
+test('una respuesta local durante el streaming no recibe trozos de la IA', () => {
+  let s = startAnswer(empty, 'hola', 1);
+  s = applyAiEvent(s, { id: 1, delta: 'Soy' });
+  s = localAnswer(s, '2+2 =', '4');
+  s = applyAiEvent(s, { id: 1, delta: ' Nala' });
+  s = applyAiEvent(s, { id: 1, done: true });
+  expect(s.messages.map((m) => m.content)).toEqual(['hola', 'Soy Nala', '2+2 =', '4']);
+  expect(s.pendingId).toBeNull();
+});
+
+test('una pregunta nueva cierra la anterior como cancelada si estaba vacía', () => {
+  let s = startAnswer(empty, 'uno', 1);
+  s = startAnswer(s, 'dos', 2);
+  expect(s.messages[1]).toMatchObject({ content: '', error: '(cancelada)' });
+});
+
+test('una respuesta terminada sin texto dice "Sin respuesta"', () => {
+  let s = startAnswer(empty, 'hola', 3);
+  s = applyAiEvent(s, { id: 3, done: true });
+  expect(s.messages[1].error).toBe('Sin respuesta');
+});
+
+test('una petición externa se atiende una sola vez', () => {
+  const claim = claimOnce();
+  expect(claim(5)).toBe(true);
+  expect(claim(5)).toBe(false);
+  expect(claim(6)).toBe(true);
 });

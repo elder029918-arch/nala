@@ -5,7 +5,7 @@ import { get, writable } from 'svelte/store';
 import { settings } from '../../lib/settings';
 import { evalMath } from './math';
 import { parseFx } from './fx';
-import { applyAiEvent, fxAnswer, localAnswer, startAnswer, toApi, type AiEvent, type ChatState, type Rates } from './logic';
+import { applyAiEvent, claimOnce, fxAnswer, localAnswer, startAnswer, toApi, type AiEvent, type ChatState, type Rates } from './logic';
 
 export const SYSTEM = 'Eres Nala, una asistente breve y amable que vive en el notch de Windows. Responde en el idioma del usuario.';
 
@@ -22,15 +22,18 @@ export const LANGS: { code: string; name: string }[] = [
 ];
 
 export type AiStatus = { provider: 'groq' | 'mock'; model: string; hasKey: boolean; ready: boolean };
-export type Translation = { source: string; to: string; result: string; error: string | null; pendingId: number | null };
+/** `seq` cambia solo cuando el texto de origen llega de fuera (OCR), no con cada trozo. */
+export type Translation = { source: string; to: string; result: string; error: string | null; pendingId: number | null; seq: number };
 
 export const chat = writable<ChatState>({ messages: [], pendingId: null });
-export const translation = writable<Translation>({ source: '', to: 'en', result: '', error: null, pendingId: null });
+export const translation = writable<Translation>({ source: '', to: 'en', result: '', error: null, pendingId: null, seq: 0 });
 export const aiStatus = writable<AiStatus | null>(null);
 /** Petición para abrir el chat desde fuera (atajo u OCR). `n` cambia en cada petición. */
 export const chatRequest = writable<{ n: number; mode: 'focus' | 'ask' | 'translate'; text: string } | null>(null);
 
 let nextId = Date.now();
+/** Cada petición externa (atajo u OCR) se atiende una sola vez, aunque la página se vuelva a montar. */
+export const claimRequest = claimOnce();
 
 export async function refreshAiStatus(): Promise<void> {
   aiStatus.set(await invoke<AiStatus>('ai_status').catch(() => null));
@@ -54,7 +57,7 @@ export async function send(text: string): Promise<void> {
   }
   const id = ++nextId;
   chat.update((s) => startAnswer(s, q, id));
-  invoke('ai_chat', { id, messages: toApi(get(chat).messages.slice(0, -1), SYSTEM) }).catch(() =>
+  invoke('ai_chat', { channel: 'chat', id, messages: toApi(get(chat).messages.slice(0, -1), SYSTEM) }).catch(() =>
     chat.update((s) => applyAiEvent(s, { id, done: true, error: 'Algo salió mal; inténtalo de nuevo' })),
   );
 }
@@ -65,14 +68,16 @@ export function newChat(): void {
   chat.set({ messages: [], pendingId: null });
 }
 
-export function translate(source: string, to: string): void {
+export function translate(source: string, to: string, fromOutside = false): void {
   const text = source.trim();
   if (!text) return;
   const id = ++nextId;
   const lang = LANGS.find((l) => l.code === to)?.name ?? to;
-  translation.set({ source, to, result: '', error: null, pendingId: id });
+  translation.update((t) => ({ source, to, result: '', error: null, pendingId: id, seq: fromOutside ? t.seq + 1 : t.seq }));
   const system = `Traduce al ${lang.toLowerCase()}. Detecta el idioma original. Responde solo con la traducción, sin comillas ni explicaciones.`;
-  invoke('ai_chat', { id, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] }).catch(() => {});
+  invoke('ai_chat', { channel: 'translate', id, messages: [{ role: 'system', content: system }, { role: 'user', content: text }] }).catch(() =>
+    translation.update((t) => (t.pendingId === id ? { ...t, error: 'Algo salió mal; inténtalo de nuevo', pendingId: null } : t)),
+  );
 }
 
 export async function initChatStore(): Promise<void> {
@@ -84,7 +89,7 @@ export async function initChatStore(): Promise<void> {
       return {
         ...t,
         result: t.result + (ev.delta ?? ''),
-        error: ev.error ?? t.error,
+        error: ev.error ?? (ev.done && !t.result && !ev.delta ? 'Sin respuesta' : t.error),
         pendingId: ev.done ? null : t.pendingId,
       };
     });

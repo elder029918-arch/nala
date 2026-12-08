@@ -10,9 +10,13 @@
   let copied = $state(false);
   const stop = (e: Event) => e.stopPropagation();
 
-  // Si llega un texto desde el OCR, se refleja en el campo.
+  // Solo un texto que llega desde el OCR reemplaza lo escrito; los trozos de la traducción no.
+  let seenSeq = $translation.seq;
   $effect(() => {
-    source = $translation.source;
+    if ($translation.seq !== seenSeq) {
+      seenSeq = $translation.seq;
+      source = $translation.source;
+    }
   });
 
   function key(e: KeyboardEvent) {

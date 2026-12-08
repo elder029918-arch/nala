@@ -6,6 +6,7 @@ pub mod provider;
 pub mod sse;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -16,9 +17,36 @@ use provider::{AiError, AiProvider, ChatMsg};
 
 pub const SHORTCUT: &str = "ctrl+alt+space";
 
-/// Petición en curso: id y bandera de cancelación.
+/// Peticiones en curso por canal ("chat", "translate"): id y bandera de cancelación.
 #[derive(Default)]
-pub struct AiState(Mutex<Option<(u64, Arc<AtomicBool>)>>);
+pub struct AiState(Mutex<HashMap<String, (u64, Arc<AtomicBool>)>>);
+
+/// Registra una petición nueva en su canal y cancela solo la anterior de ese canal.
+fn begin(state: &AiState, channel: &str, id: u64) -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    if let Some((_, old)) = state.0.lock().unwrap().insert(channel.to_string(), (id, flag.clone())) {
+        old.store(true, Ordering::Relaxed);
+    }
+    flag
+}
+
+/// Cancela la petición con ese id, esté en el canal que esté.
+fn cancel_id(state: &AiState, id: u64) {
+    state.0.lock().unwrap().retain(|_, (c, flag)| {
+        if *c == id {
+            flag.store(true, Ordering::Relaxed);
+        }
+        *c != id
+    });
+}
+
+/// Libera el canal si sigue ocupado por esta petición.
+fn finish(state: &AiState, channel: &str, id: u64) {
+    let mut map = state.0.lock().unwrap();
+    if map.get(channel).is_some_and(|(c, _)| *c == id) {
+        map.remove(channel);
+    }
+}
 
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
@@ -78,30 +106,15 @@ pub fn ai_clear_key() {
     key::clear(&data_dir());
 }
 
-fn cancel_current(state: &AiState) {
-    if let Some((_, flag)) = state.0.lock().unwrap().take() {
-        flag.store(true, Ordering::Relaxed);
-    }
-}
-
 #[tauri::command]
 pub fn ai_cancel(app: AppHandle, id: u64) {
-    let state = app.state::<AiState>();
-    let mut cur = state.0.lock().unwrap();
-    if cur.as_ref().is_some_and(|(c, _)| *c == id) {
-        if let Some((_, flag)) = cur.take() {
-            flag.store(true, Ordering::Relaxed);
-        }
-    }
+    cancel_id(&app.state::<AiState>(), id);
 }
 
-/// Lanza una petición; cancela la anterior. Los trozos llegan por `nala://ai` con su id.
+/// Lanza una petición; cancela la anterior del mismo canal. Los trozos llegan por `nala://ai` con su id.
 #[tauri::command]
-pub fn ai_chat(app: AppHandle, id: u64, messages: Vec<ChatMsg>) {
-    let state = app.state::<AiState>();
-    cancel_current(&state);
-    let cancelled = Arc::new(AtomicBool::new(false));
-    *state.0.lock().unwrap() = Some((id, cancelled.clone()));
+pub fn ai_chat(app: AppHandle, channel: String, id: u64, messages: Vec<ChatMsg>) {
+    let cancelled = begin(&app.state::<AiState>(), &channel, id);
     let cfg = app.state::<SettingsState>().0.lock().unwrap().ai.clone();
     std::thread::spawn(move || {
         let emit = |ev: AiEvent| {
@@ -123,11 +136,7 @@ pub fn ai_chat(app: AppHandle, id: u64, messages: Vec<ChatMsg>) {
             Ok(()) => emit(AiEvent { id, done: true, ..Default::default() }),
             Err(e) => emit(AiEvent { id, done: true, error: Some(e.message().to_string()), ..Default::default() }),
         }
-        let state = app.state::<AiState>();
-        let mut cur = state.0.lock().unwrap();
-        if cur.as_ref().is_some_and(|(c, _)| *c == id) {
-            *cur = None;
-        }
+        finish(&app.state::<AiState>(), &channel, id);
     });
 }
 
@@ -136,10 +145,27 @@ pub fn register_shortcut(app: &AppHandle) {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
     let _ = app.global_shortcut().on_shortcut(SHORTCUT, |app, _sc, ev| {
         if ev.state == ShortcutState::Pressed {
-            if let Some(w) = app.get_webview_window("notch") {
-                let _ = w.show();
-            }
+            crate::notch::show_requested(app);
             let _ = app.emit("nala://chat-open", ());
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chat_and_translation_do_not_cancel_each_other() {
+        let state = AiState::default();
+        let chat = begin(&state, "chat", 1);
+        let tr = begin(&state, "translate", 2);
+        assert!(!chat.load(Ordering::Relaxed) && !tr.load(Ordering::Relaxed));
+        let chat2 = begin(&state, "chat", 3);
+        assert!(chat.load(Ordering::Relaxed), "la pregunta nueva cancela la anterior del chat");
+        assert!(!tr.load(Ordering::Relaxed), "pero no la traducción");
+        assert!(!chat2.load(Ordering::Relaxed));
+        cancel_id(&state, 2);
+        assert!(tr.load(Ordering::Relaxed));
+    }
 }
