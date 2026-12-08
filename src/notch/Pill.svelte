@@ -38,6 +38,7 @@
 <style>
   .pill {
     position: relative;
+    z-index: 2;
     color: #fff;
     overflow: hidden;
     box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);

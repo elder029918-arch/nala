@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Notch from './notch/Notch.svelte';
+  import Mascot from './mascot/Mascot.svelte';
   import { initSettingsStore } from './lib/settings';
   import { initPowerStore } from './lib/power';
   import { invoke } from '@tauri-apps/api/core';
@@ -17,7 +18,11 @@
   });
 </script>
 
-<Notch {glassMode} />
+<Notch {glassMode}>
+  {#snippet below()}
+    <Mascot />
+  {/snippet}
+</Notch>
 
 <style>
   :global(html), :global(body) {

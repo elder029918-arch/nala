@@ -1,6 +1,7 @@
 //! Detecta cuándo Elder se levanta del PC (sin teclado ni ratón) y cuándo vuelve.
 
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
@@ -30,6 +31,10 @@ pub struct Presence {
 }
 
 impl Presence {
+    pub fn is_away(&self) -> bool {
+        self.away
+    }
+
     pub fn update(&mut self, idle_ms: u32, threshold_ms: u32) -> Option<PresenceEvent> {
         if self.away {
             self.longest_idle = self.longest_idle.max(idle_ms);
@@ -66,6 +71,15 @@ fn read_idle_ms() -> Option<u32> {
     None
 }
 
+/// Si ahora mismo está "fuera" (para sincronizar la mascota al cargar la ventana).
+#[derive(Default)]
+pub struct PresenceState(pub AtomicBool);
+
+#[tauri::command]
+pub fn get_presence(state: tauri::State<'_, PresenceState>) -> bool {
+    state.0.load(Ordering::Relaxed)
+}
+
 /// Cada segundo compara la inactividad con el umbral de los ajustes y emite `nala://presence`.
 pub fn spawn(app: AppHandle) {
     thread::spawn(move || {
@@ -77,6 +91,7 @@ pub fn spawn(app: AppHandle) {
             if let Some(ev) = presence.update(idle, minutes.saturating_mul(60_000)) {
                 #[cfg(debug_assertions)]
                 eprintln!("[nala] presence: {ev:?}");
+                app.state::<PresenceState>().0.store(presence.is_away(), Ordering::Relaxed);
                 let _ = app.emit("nala://presence", ev);
             }
         }
@@ -100,6 +115,16 @@ mod tests {
         assert_eq!(p.update(300_000, 120_000), None);
         assert!(matches!(p.update(200, 120_000), Some(PresenceEvent::Returned { .. })));
         assert_eq!(p.update(200, 120_000), None);
+    }
+
+    #[test]
+    fn is_away_reflects_state() {
+        let mut p = Presence::default();
+        assert!(!p.is_away());
+        p.update(120_000, 120_000);
+        assert!(p.is_away());
+        p.update(100, 120_000);
+        assert!(!p.is_away());
     }
 
     #[test]

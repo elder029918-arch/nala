@@ -4,6 +4,11 @@ export const es = {
   settingsTitle: 'Nala · Ajustes',
   pageHome: 'Inicio',
   batteryCharging: 'Cargando',
+  mascotGreet: '¡Hola, {name}!',
+  mascotWave: '¡Volviste!',
+  mascotCharge: '¡Energía!',
+  mascotDischarge: '¡Uy, a batería!',
+  mascotFull: 'Puedes desconectar',
 } as const;
 
 export type TextKey = keyof typeof es;
