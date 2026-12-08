@@ -1,3 +1,4 @@
+mod assistant;
 mod ai;
 mod alerts;
 mod battery;
