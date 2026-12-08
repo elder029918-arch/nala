@@ -47,6 +47,10 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Fase 7:** notificaciones de Windows en el notch (píldora de 6 s, clic para abrir la app, vista
   previa opcional; nunca se guardan), página **Hoy** (últimas notificaciones y resumen de la semana),
   actualizaciones automáticas firmadas, tarjeta de **Novedades** y sección **Acerca de**.
+- **Fase 8:** soltar archivos directamente en el notch, flechas y gesto de dos dedos en el touchpad
+  para cambiar de página, opción para ocultar el notch cuando está vacío (se despliega al pasar el
+  ratón por el borde de arriba), estilo nuevo **negro y color** y Ajustes con barra lateral y
+  buscador.
 
 ## Activar las notificaciones (una vez por PC)
 

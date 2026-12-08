@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareVersions, shouldShowNews, initialLastSeen, notchCard } from './model';
 import { CHANGELOG, newsFor } from '../../lib/changelog';
+import pkg from '../../../package.json';
 
 describe('versiones', () => {
   it('compara semver numéricamente', () => {
@@ -49,4 +50,8 @@ describe('notchCard', () => {
     expect(notchCard({ ...base, typing: true })).toBeNull();
     expect(notchCard({ ...base, update: false, news: false })).toBeNull();
   });
+});
+
+it('las Novedades incluyen la versión de package.json', () => {
+  expect(CHANGELOG[pkg.version], pkg.version).toBeDefined();
 });
