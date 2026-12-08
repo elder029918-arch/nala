@@ -19,7 +19,7 @@ const DURATION_TOLERANCE_MS: f64 = 3_000.0;
 /// Tras un fallo de red no se vuelve a intentar la misma canción antes de esto.
 const RETRY_AFTER: Duration = Duration::from_secs(60);
 const API: &str = "https://lrclib.net/api";
-const USER_AGENT: &str = "Nala/0.2";
+const USER_AGENT: &str = "Nala/0.6";
 
 /// Clave de caché: FNV-1a 64 de `artista|título|segundos` en minúsculas.
 pub fn cache_key(artist: &str, title: &str, duration_ms: u64) -> String {

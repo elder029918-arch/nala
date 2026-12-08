@@ -39,6 +39,11 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Fase 5:** "Pregúntale a Nala" con `Ctrl + Alt + Space`: chat en el notch con respuestas a trozos,
   matemática sin conexión (`12 × 7 =`), divisas con la tasa del día (`100 usd a mxn =`) y
   traducción lado a lado con Tab. Desde el OCR se puede preguntar o traducir el texto.
+- **Fase 6:** clima ([Open-Meteo](https://open-meteo.com): ubicación de Windows o ciudad buscada,
+  pronóstico de 3 días), horas de oración calculadas en el PC (13 métodos, aviso a la hora o 10 min
+  antes, opción de pausar la música; página apagada por defecto, se activa en Ajustes → Páginas) y
+  página de widgets (dos a elegir: batería, agua, tareas, esta semana, próxima oración, foco, reloj
+  mundial, fase lunar, cuenta atrás y cielo).
 
 ## Conectar Groq (tu parte)
 
@@ -66,7 +71,9 @@ descargar el enlace iCal que pegues en Ajustes → Calendario (cada 15 minutos; 
 guarda en ningún log), para las tasas de cambio ([Frankfurter](https://frankfurter.dev) y, de
 respaldo, [open.er-api.com](https://open.er-api.com); como mucho cada 12 h por moneda, guardadas en
 `data\rates.json`) y para Groq, solo cuando completes `groq.rs` y guardes tu clave (cifrada en
-`groq.key`).
+`groq.key`), y para el clima en [Open-Meteo](https://open-meteo.com) (la ubicación se envía
+redondeada a ~1 km, cada 30 min; solo se guarda el último pronóstico en `data\weather.json`). Las
+horas de oración se calculan sin conexión.
 
 ## Limitaciones conocidas
 

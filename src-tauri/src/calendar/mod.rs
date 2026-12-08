@@ -49,7 +49,7 @@ fn fetch(url: &str) -> Result<Vec<ics::Event>, String> {
         .into();
     let text = agent
         .get(url)
-        .header("User-Agent", "Nala/0.3")
+        .header("User-Agent", "Nala/0.6")
         .call()
         .map_err(|_| "No se pudo leer el calendario (sin conexión o enlace no válido)".to_string())?
         .body_mut()

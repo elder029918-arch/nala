@@ -11,7 +11,7 @@ use crate::store;
 
 const FRESH_MS: i64 = 12 * 3_600_000;
 const STORE: &str = "rates";
-const UA: &str = "Nala/0.5";
+const UA: &str = "Nala/0.6";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
