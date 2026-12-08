@@ -8,6 +8,8 @@ export interface Toast {
   value?: number;
   /** Momento (ms) en que desaparece. */
   until: number;
+  /** Notificación de Windows: al hacer clic se abre esta app. */
+  aumid?: string;
 }
 
 const MAX_TOASTS = 3;

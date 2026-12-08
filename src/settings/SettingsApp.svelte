@@ -17,6 +17,7 @@
   import PrayerSection from './sections/PrayerSection.svelte';
   import WidgetsSection from './sections/WidgetsSection.svelte';
   import AboutSection from './sections/AboutSection.svelte';
+  import NotifySection from './sections/NotifySection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -34,6 +35,7 @@
     { id: 'shelf', label: 'Estantería y OCR', component: ShelfSection },
     { id: 'ai', label: 'Pregúntale a Nala', component: AiSection },
     { id: 'hud', label: 'HUD y avisos', component: HudSection },
+    { id: 'notify', label: 'Notificaciones', component: NotifySection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
     { id: 'about', label: 'Acerca de', component: AboutSection },
   ];

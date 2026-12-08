@@ -10,7 +10,7 @@ test('valores por defecto iguales a los de Rust', () => {
 
 it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widgets', () => {
   const ids = defaultSettings.pages.map((p) => p.id);
-  expect(ids).toEqual(['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home']);
+  expect(ids).toEqual(['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home', 'today']);
   expect(defaultSettings.pages.find((p) => p.id === 'prayer')?.enabled).toBe(false);
   expect(defaultSettings.location).toBeNull();
   expect(defaultSettings.weather.unit).toBe('c');
@@ -23,4 +23,9 @@ it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widge
 it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa', () => {
   expect(defaultSettings.lastSeenVersion).toBe('');
   expect(defaultSettings.notifications).toEqual({ enabled: true, preview: true });
+});
+
+it('fase 7: la página Hoy va después de Inicio', () => {
+  const ids = defaultSettings.pages.map((p) => p.id);
+  expect(ids.slice(-2)).toEqual(['home', 'today']);
 });

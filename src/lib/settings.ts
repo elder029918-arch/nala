@@ -200,7 +200,7 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
-  pages: ['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home'].map(
+  pages: ['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home', 'today'].map(
     (id) => ({ id, enabled: id !== 'prayer' }),
   ),
   pageIcons: true,

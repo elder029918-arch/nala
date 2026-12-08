@@ -91,7 +91,7 @@ pub struct PageEntry {
 }
 
 /// Páginas conocidas en su orden por defecto, con si vienen activadas.
-const KNOWN_PAGES: [(&str, bool); 11] = [
+const KNOWN_PAGES: [(&str, bool); 12] = [
     ("chat", true),
     ("music", true),
     ("pomodoro", true),
@@ -103,6 +103,7 @@ const KNOWN_PAGES: [(&str, bool); 11] = [
     ("prayer", false),
     ("shelf", true),
     ("home", true),
+    ("today", true),
 ];
 
 fn default_pages() -> Vec<PageEntry> {
@@ -760,7 +761,7 @@ mod tests {
         assert_eq!(s.calendar, CalendarSettings { ical_url: String::new(), week_start: WeekStart::Monday, reminder_min: 10 });
         assert!(s.reminder_sounds);
         let ids: Vec<_> = s.pages.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, ["chat", "music", "pomodoro", "todo", "water", "calendar", "weather", "widgets", "prayer", "shelf", "home"]);
+        assert_eq!(ids, ["chat", "music", "pomodoro", "todo", "water", "calendar", "weather", "widgets", "prayer", "shelf", "home", "today"]);
         assert!(!s.pages.iter().find(|p| p.id == "prayer").unwrap().enabled, "oración apagada por defecto");
         let mut c = Settings::default();
         c.calendar.reminder_min = 500;
@@ -813,7 +814,8 @@ mod tests {
         let get = |id: &str| s.pages.iter().find(|p| p.id == id).cloned().unwrap();
         assert!(get("weather").enabled && get("widgets").enabled && get("chat").enabled);
         assert!(!get("prayer").enabled);
-        assert_eq!(s.pages.len(), 11);
+        assert_eq!(s.pages.len(), 12);
+        assert!(get("today").enabled);
     }
 
     #[test]

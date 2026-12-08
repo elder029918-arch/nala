@@ -38,6 +38,12 @@ export function pushReminder(r: { id: string; icon: string; text: string }): voi
   ensureTimer();
 }
 
+/** Notificación de Windows: 6 s; el clic abre la app (`aumid`). */
+export function pushNotif(text: string, aumid: string): void {
+  toasts.update((q) => push(q, { kind: 'notif', icon: '🔔', text, aumid, until: Date.now() + 6000 }, { fullscreen, enabled: true }));
+  ensureTimer();
+}
+
 /** Empieza a escuchar. Llamar una vez en la ventana del notch. */
 export async function initToasts(): Promise<void> {
   await listen<boolean>('nala://fullscreen', (e) => {

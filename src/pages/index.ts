@@ -12,6 +12,7 @@ import ChatPage from './chat/ChatPage.svelte';
 import WeatherPage from './weather/WeatherPage.svelte';
 import PrayerPage from './prayer/PrayerPage.svelte';
 import WidgetsPage from './widgets/WidgetsPage.svelte';
+import TodayPage from './today/TodayPage.svelte';
 
 registerPage({ id: 'home', ...PAGE_META.home, component: HomePage });
 registerPage({ id: 'music', ...PAGE_META.music, component: MusicPage });
@@ -24,3 +25,4 @@ registerPage({ id: 'chat', ...PAGE_META.chat, component: ChatPage });
 registerPage({ id: 'weather', ...PAGE_META.weather, component: WeatherPage });
 registerPage({ id: 'widgets', ...PAGE_META.widgets, component: WidgetsPage });
 registerPage({ id: 'prayer', ...PAGE_META.prayer, component: PrayerPage });
+registerPage({ id: 'today', ...PAGE_META.today, component: TodayPage });

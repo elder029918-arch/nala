@@ -11,4 +11,5 @@ export const PAGE_META: Record<string, { title: string; icon: string }> = {
   prayer: { title: 'Oración', icon: '🕌' },
   shelf: { title: 'Estantería', icon: '🗂️' },
   home: { title: 'Inicio', icon: '🏠' },
+  today: { title: 'Hoy', icon: '📰' },
 };
