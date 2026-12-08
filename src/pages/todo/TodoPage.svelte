@@ -4,9 +4,8 @@
   import { typingField } from '../../notch/typing';
   import { now } from '../../lib/clock';
   import { t } from '../../lib/i18n/es';
-  import type { Snippet } from 'svelte';
-
-  let { extra }: { extra?: Snippet } = $props();
+  import { calendar } from '../../features/calendar/store';
+  import { eventsOn } from '../../features/calendar/model';
 
   let text = $state('');
   let startTime = $state('');
@@ -36,6 +35,7 @@
   const stop = (e: Event) => e.stopPropagation();
 
   let list = $derived(todayList($todos, $now.getTime()));
+  let todayEvents = $derived(eventsOn($calendar.events, $now));
 </script>
 
 <section class="todo">
@@ -61,7 +61,14 @@
       <li class="empty">{t('todoEmpty')}</li>
     {/each}
   </ul>
-  {@render extra?.()}
+  {#if todayEvents.length}
+    <div class="events">
+      <span class="label">{t('calToday')}</span>
+      {#each todayEvents as e (e.uid + e.start)}
+        <span class="ev">{e.allDay ? '' : hhmm(e.start) + ' '}{e.title}</span>
+      {/each}
+    </div>
+  {/if}
   <div class="count">{t('todoDoneToday', { n: String(doneToday($todos, $now.getTime())) })}</div>
 </section>
 
@@ -82,5 +89,8 @@
   li button { background: none; border: 0; color: #fff; opacity: 0; cursor: pointer; font-size: 11px; }
   li:hover button { opacity: 0.6; }
   .empty { opacity: 0.5; justify-content: center; }
+  .events { display: flex; gap: 6px; align-items: center; overflow: hidden; white-space: nowrap; font-size: 11px; }
+  .events .label { opacity: 0.6; }
+  .events .ev { background: rgba(158,197,255,0.15); border-radius: 6px; padding: 1px 6px; }
   .count { font-size: 11px; opacity: 0.6; text-align: right; }
 </style>

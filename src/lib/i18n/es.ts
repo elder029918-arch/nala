@@ -53,6 +53,14 @@ export const es = {
   waterSnooze: 'Posponer',
   waterNext: 'Próximo aviso: {time}',
   waterBest: 'Mejor día: {day} ({liters} L)',
+  calNoUrl: 'Pega tu enlace iCal secreto en Ajustes → Calendario',
+  calPrev: 'Anterior',
+  calNext: 'Siguiente',
+  calWeek: 'Semana',
+  calMonth: 'Mes',
+  calAllDay: 'Todo el día',
+  calNoEvents: 'Sin eventos',
+  calToday: 'Eventos de hoy',
 } as const;
 
 export type TextKey = keyof typeof es;

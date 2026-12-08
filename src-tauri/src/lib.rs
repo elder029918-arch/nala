@@ -1,5 +1,6 @@
 mod alerts;
 mod battery;
+mod calendar;
 mod hud;
 mod lyrics;
 mod media;
@@ -29,6 +30,7 @@ pub fn run() {
         .manage(battery::PowerState::default())
         .manage(presence::PresenceState::default())
         .manage(media::MediaHolder::default())
+        .manage(calendar::CalendarState::default())
         .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
@@ -44,7 +46,8 @@ pub fn run() {
             media::media_control,
             lyrics::fetch_lyrics,
             store::load_data,
-            store::save_data
+            store::save_data,
+            calendar::calendar_events
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -54,6 +57,7 @@ pub fn run() {
             battery::spawn(app.handle().clone());
             media::spawn(app.handle().clone());
             hud::spawn(app.handle().clone());
+            calendar::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
