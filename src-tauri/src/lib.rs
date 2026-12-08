@@ -9,6 +9,7 @@ mod location;
 mod lyrics;
 mod media;
 mod notch;
+mod notify;
 mod ocr;
 mod presence;
 mod settings;
@@ -82,7 +83,10 @@ pub fn run() {
             location::locate_me,
             updates::updates_status,
             updates::updates_check,
-            updates::updates_install
+            updates::updates_install,
+            notify::notify_status,
+            notify::notify_request,
+            notify::notify_open
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -96,6 +100,7 @@ pub fn run() {
             ocr::register_shortcut(app.handle());
             ai::register_shortcut(app.handle());
             calendar::spawn(app.handle().clone());
+            notify::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

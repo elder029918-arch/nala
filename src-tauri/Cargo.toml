@@ -54,6 +54,11 @@ windows = { version = "0.62", features = [
   "Globalization",
   "Win32_Security_Cryptography",
   "Devices_Geolocation",
+  "UI_Notifications",
+  "UI_Notifications_Management",
+  "ApplicationModel",
+  "Foundation_Collections",
+  "Win32_Storage_Packaging_Appx",
 ] }
 wmi = "0.17"
 

@@ -11,6 +11,8 @@ function Invoke-Step([string]$name, [scriptblock]$cmd) {
 
 Invoke-Step 'Tests del frontend' { npm test }
 Invoke-Step 'Tests de Rust' { cargo test --manifest-path src-tauri/Cargo.toml }
+Invoke-Step 'Paquete de notificaciones' { powershell -ExecutionPolicy Bypass -File scripts/notify-package.ps1 }
+
 # Actualizaciones firmadas: hace falta la clave privada (TAURI_SIGNING_PRIVATE_KEY, su ruta o su
 # contenido, y TAURI_SIGNING_PRIVATE_KEY_PASSWORD) y la pública en src-tauri/updater.pub.
 $signed = (Test-Path 'src-tauri/updater.pub') -and [bool]$env:TAURI_SIGNING_PRIVATE_KEY
