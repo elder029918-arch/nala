@@ -3,7 +3,7 @@
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::settings::SettingsState;
@@ -51,6 +51,17 @@ impl Presence {
             None
         }
     }
+
+    /// Hueco entre dos sondeos (el PC estuvo suspendido). Si es largo, cuenta como "fuera" para
+    /// que la tecla que lo despierta dispare el saludo.
+    pub fn note_gap(&mut self, gap_ms: u64, threshold_ms: u32) -> Option<PresenceEvent> {
+        if self.away || gap_ms < threshold_ms as u64 {
+            return None;
+        }
+        self.away = true;
+        self.longest_idle = gap_ms.min(u32::MAX as u64) as u32;
+        Some(PresenceEvent::Away)
+    }
 }
 
 #[cfg(windows)]
@@ -84,11 +95,18 @@ pub fn get_presence(state: tauri::State<'_, PresenceState>) -> bool {
 pub fn spawn(app: AppHandle) {
     thread::spawn(move || {
         let mut presence = Presence::default();
+        let mut last = SystemTime::now();
         loop {
             thread::sleep(Duration::from_secs(1));
             let minutes = app.state::<SettingsState>().0.lock().unwrap().mascot.idle_minutes;
-            let Some(idle) = read_idle_ms() else { continue };
-            if let Some(ev) = presence.update(idle, minutes.saturating_mul(60_000)) {
+            let threshold = minutes.saturating_mul(60_000);
+            let now = SystemTime::now();
+            // Reloj de pared: avanza durante la suspensión, a diferencia del sueño del hilo.
+            let gap = now.duration_since(last).map(|d| d.as_millis() as u64).unwrap_or(0).saturating_sub(1000);
+            last = now;
+            let gap_ev = presence.note_gap(gap, threshold);
+            let idle_ev = read_idle_ms().and_then(|idle| presence.update(idle, threshold));
+            for ev in [gap_ev, idle_ev].into_iter().flatten() {
                 #[cfg(debug_assertions)]
                 eprintln!("[nala] presence: {ev:?}");
                 app.state::<PresenceState>().0.store(presence.is_away(), Ordering::Relaxed);
@@ -131,5 +149,21 @@ mod tests {
     fn resume_from_sleep_huge_idle_counts_as_away() {
         let mut p = Presence::default();
         assert_eq!(p.update(3_600_000, 120_000), Some(PresenceEvent::Away));
+    }
+
+    #[test]
+    fn sleep_gap_while_active_then_wake_key_greets() {
+        let mut p = Presence::default();
+        assert_eq!(p.update(500, 120_000), None);
+        // Se durmió el PC estando activo; al despertar con una tecla la inactividad ya es pequeña.
+        assert_eq!(p.note_gap(3_600_000, 120_000), Some(PresenceEvent::Away));
+        assert_eq!(p.update(200, 120_000), Some(PresenceEvent::Returned { away_ms: 3_600_000 }));
+    }
+
+    #[test]
+    fn short_gap_is_ignored() {
+        let mut p = Presence::default();
+        assert_eq!(p.note_gap(5_000, 120_000), None);
+        assert!(!p.is_away());
     }
 }

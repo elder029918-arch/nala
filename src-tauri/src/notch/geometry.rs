@@ -32,6 +32,11 @@ pub struct MonitorInfo {
     pub primary: bool,
 }
 
+/// Hay que recolocar si cambian monitores, resolución, posición o escalado DPI.
+pub fn monitors_changed(prev: &[MonitorInfo], cur: &[MonitorInfo]) -> bool {
+    prev != cur
+}
+
 /// El monitor elegido; si ya no existe, el principal; si no hay principal, el primero.
 pub fn pick_monitor<'a>(monitors: &'a [MonitorInfo], wanted: Option<&str>) -> Option<&'a MonitorInfo> {
     wanted
@@ -88,5 +93,17 @@ mod tests {
     fn floating_offset() {
         let m = mon("A", 0, 1920, 1.0, true);
         assert_eq!(window_rect(&m, 640, 300, Attach::Floating).y, 8);
+    }
+
+    #[test]
+    fn monitors_changed_on_scale_or_resolution() {
+        let a = MonitorInfo { id: "m".into(), rect: Rect { x: 0, y: 0, w: 1920, h: 1080 }, scale: 1.25, primary: true };
+        let mut dpi = a.clone();
+        dpi.scale = 1.5;
+        let mut res = a.clone();
+        res.rect.w = 2560;
+        assert!(!monitors_changed(&[a.clone()], &[a.clone()]));
+        assert!(monitors_changed(&[a.clone()], &[dpi]));
+        assert!(monitors_changed(&[a], &[res]));
     }
 }

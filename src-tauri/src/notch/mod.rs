@@ -6,8 +6,9 @@ pub mod geometry;
 #[cfg(windows)]
 pub mod win32;
 
-use geometry::{MonitorInfo, NOTCH_WINDOW_BASE, Rect, pick_monitor, window_rect};
+use geometry::{MonitorInfo, NOTCH_WINDOW_BASE, Rect, monitors_changed, pick_monitor, window_rect};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
@@ -32,7 +33,9 @@ pub struct NotchState {
     /// Rect físico actual de la ventana y escala de su monitor.
     placed: Mutex<Option<(Rect, f64)>>,
     monitor_rect: Mutex<Option<Rect>>,
-    monitor_ids: Mutex<Vec<String>>,
+    monitors: Mutex<Vec<MonitorInfo>>,
+    /// Oculto porque hay una app a pantalla completa.
+    hidden: AtomicBool,
     glass: Mutex<Option<glass::GlassMode>>,
 }
 
@@ -65,7 +68,7 @@ pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
         .collect()
 }
 
-/// Coloca la ventana del notch según los ajustes y la muestra.
+/// Coloca la ventana del notch según los ajustes y la muestra (salvo a pantalla completa).
 pub fn place(app: &AppHandle) {
     let Some(win) = notch_window(app) else { return };
     let settings = app.state::<SettingsState>().0.lock().unwrap().clone();
@@ -77,9 +80,11 @@ pub fn place(app: &AppHandle) {
     let state = app.state::<NotchState>();
     *state.placed.lock().unwrap() = Some((r, mon.scale));
     *state.monitor_rect.lock().unwrap() = Some(mon.rect);
-    *state.monitor_ids.lock().unwrap() = monitors.iter().map(|m| m.id.clone()).collect();
-    let _ = win.show();
-    apply_no_activate(&win);
+    *state.monitors.lock().unwrap() = monitors.clone();
+    if !state.hidden.load(Ordering::Relaxed) {
+        let _ = win.show();
+        apply_no_activate(&win);
+    }
 }
 
 /// Tauri reescribe los estilos al mostrar la ventana: hay que aplicarlo después de `show()`.
@@ -173,7 +178,8 @@ fn spawn_cursor_thread(app: AppHandle) {
     });
 }
 
-/// Cada segundo: oculta el notch si hay algo a pantalla completa; cada 2 s, recoloca si cambian los monitores.
+/// Cada segundo: oculta el notch si hay algo a pantalla completa; cada 2 s, recoloca si cambian
+/// los monitores, su resolución o su escalado.
 fn spawn_fullscreen_thread(app: AppHandle) {
     thread::spawn(move || {
         let mut hidden = false;
@@ -186,8 +192,8 @@ fn spawn_fullscreen_thread(app: AppHandle) {
                 refresh_glass(&app);
             }
             if tick % 2 == 0 {
-                let ids: Vec<String> = list_monitors(&app).into_iter().map(|m| m.id).collect();
-                if ids != *state.monitor_ids.lock().unwrap() {
+                let cur = list_monitors(&app);
+                if monitors_changed(&state.monitors.lock().unwrap(), &cur) {
                     place(&app);
                 }
             }
@@ -195,6 +201,7 @@ fn spawn_fullscreen_thread(app: AppHandle) {
             let full = hide_setting && is_foreground_fullscreen(&app, &state);
             if full != hidden {
                 hidden = full;
+                state.hidden.store(full, Ordering::Relaxed);
                 if let Some(win) = notch_window(&app) {
                     if full {
                         let _ = win.hide();
