@@ -1,4 +1,4 @@
-import { initialWater, drink, refill, snooze, today, last7, bestDay, dueSlot, nextReminder } from './model';
+import { initialWater, drink, refill, snooze, today, last7, bestDay, dueSlot, nextReminder, migrateWater } from './model';
 
 const cfg = { enabled: true, goalMl: 2000, bottleMl: 500, startHour: 9, endHour: 21 };
 const at = (h: number, m = 0, d = 8) => new Date(2026, 11, d, h, m).getTime();
@@ -49,4 +49,8 @@ test('snooze_delays_30_min', () => {
   expect(dueSlot(s, cfg, at(12, 10))).toBeNull();
   expect(dueSlot(s, cfg, at(12, 36))).toBe(at(12, 35));
   expect(dueSlot(s, cfg, at(15, 1))).toBe(at(15));
+});
+
+test('migrate_drops_non_numeric_log_values', () => {
+  expect(migrateWater({ log: { '2026-12-08': 500, x: 'mucho' }, snoozedUntil: null }).log).toEqual({ '2026-12-08': 500 });
 });

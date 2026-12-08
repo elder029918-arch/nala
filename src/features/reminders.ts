@@ -33,7 +33,7 @@ export function dueReminders(input: {
 
   for (const td of input.todos) {
     if (td.done) continue;
-    if (td.start !== null && due(td.start)) {
+    if (td.start !== null && due(td.start) && (td.end === null || now < td.end)) {
       push({ id: `todo-start:${td.id}:${td.start}`, icon: '✅', text: t('remTodoStart', { text: td.text }) });
     }
     if (td.end !== null) {
@@ -48,16 +48,23 @@ export function dueReminders(input: {
   const lead = cfg.calendar.reminderMin;
   for (const e of input.events) {
     if (e.allDay) continue;
-    if (due(e.start - lead * MIN)) {
-      const text = lead > 0 ? t('remEvent', { title: e.title, n: String(lead) }) : t('remEventNow', { title: e.title });
-      push({ id: `event:${e.uid}:${e.start}`, icon: '📅', text });
-    }
+    if (!due(e.start - lead * MIN) || now >= Math.max(e.end, e.start + MIN)) continue;
+    const left = Math.ceil((e.start - now) / MIN);
+    const text = left > 0 ? t('remEvent', { title: e.title, n: String(left) }) : t('remEventNow', { title: e.title });
+    push({ id: `event:${e.uid}:${e.start}`, icon: '📅', text });
   }
 
   const slot = dueSlot(input.water, cfg.water, now);
   if (slot !== null && due(slot)) push({ id: `water:${slot}`, icon: '💧', text: t('remWater') });
 
   return out;
+}
+
+/** Durante la pantalla completa los avisos esperan (sin sonido); al salir se muestran. */
+export function gate(fullscreen: boolean, queue: Reminder[], fresh: Reminder[]): { show: Reminder[]; queue: Reminder[] } {
+  const all = [...queue];
+  for (const r of fresh) if (!all.some((q) => q.id === r.id)) all.push(r);
+  return fullscreen ? { show: [], queue: all } : { show: all, queue: [] };
 }
 
 /** Aviso al terminar una fase del Pomodoro. */

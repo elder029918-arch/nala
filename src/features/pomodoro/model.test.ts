@@ -1,4 +1,4 @@
-import { initialPomo, start, pause, resume, stop, tick, leftMs, focusToday } from './model';
+import { initialPomo, start, pause, resume, stop, tick, leftMs, focusToday, migratePomo } from './model';
 
 const cfg = { focusMin: 25, shortMin: 5, longMin: 15, sessionsPerRound: 4 };
 const MIN = 60_000;
@@ -69,4 +69,9 @@ test('stop_returns_to_idle_without_counting', () => {
   const s = stop(start(initialPomo(), cfg, t0));
   expect(s.phase).toBe('idle');
   expect(focusToday(s, t0)).toBe(0);
+});
+
+test('migrate_rejects_unknown_phase', () => {
+  expect(migratePomo({ phase: 'siesta', endsAt: 5 })).toEqual(initialPomo());
+  expect(migratePomo({ phase: 'focus', endsAt: 'mañana' })).toEqual(initialPomo());
 });

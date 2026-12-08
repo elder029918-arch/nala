@@ -1,45 +1,47 @@
 // Modo teclado del notch: mientras se escribe en un campo, la ventana admite el foco y no se cierra.
 import { invoke } from '@tauri-apps/api/core';
 import { writable } from 'svelte/store';
+import { createKeyboard } from './keyboard';
 
 export const typing = writable(false);
-let active = false;
 
-function setKeyboard(on: boolean): void {
-  if (on === active) return;
-  active = on;
+const kb = createKeyboard((on) => {
   typing.set(on);
   invoke('notch_keyboard', { on }).catch(() => {});
+});
+
+if (typeof window !== 'undefined') {
+  // Clic en otra app: la ventana pierde el foco aunque el campo siga siendo activeElement.
+  window.addEventListener('blur', () => kb.windowBlur());
 }
 
-/** Acción de Svelte para `<input>`/`<textarea>`: `use:typingField`. */
-export function typingField(el: HTMLElement) {
+/** Acción de Svelte para `<input>`/`<textarea>`: `use:typingField` o `use:typingField={{ autofocus: true }}`. */
+export function typingField(el: HTMLElement, opts: { autofocus?: boolean } = {}) {
+  const check = () => setTimeout(() => kb.leaveUnlessTyping(document.activeElement), 100);
   const down = (e: Event) => {
     e.stopPropagation();
-    setKeyboard(true);
+    kb.enter();
     setTimeout(() => el.focus(), 0);
   };
   const key = (e: KeyboardEvent) => {
     if (e.key === 'Escape') el.blur();
   };
-  const blur = () =>
-    setTimeout(() => {
-      if (!(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) {
-        setKeyboard(false);
-      }
-    }, 100);
   const click = (e: Event) => e.stopPropagation();
   el.addEventListener('pointerdown', down);
   el.addEventListener('click', click);
   el.addEventListener('keydown', key);
-  el.addEventListener('blur', blur);
+  el.addEventListener('blur', check);
+  // Un campo que aparece con autofocus (editar tarea) necesita el teclado antes de que escribas.
+  kb.register(el, opts.autofocus === true);
+  if (opts.autofocus) setTimeout(() => el.focus(), 0);
   return {
     destroy() {
       el.removeEventListener('pointerdown', down);
       el.removeEventListener('click', click);
       el.removeEventListener('keydown', key);
-      el.removeEventListener('blur', blur);
-      if (document.activeElement === el) setKeyboard(false);
+      el.removeEventListener('blur', check);
+      kb.unregister(el);
+      check();
     },
   };
 }

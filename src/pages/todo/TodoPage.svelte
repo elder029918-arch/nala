@@ -49,8 +49,7 @@
       <li class:done={item.done}>
         <input type="checkbox" checked={item.done} onclick={stop} onchange={() => todos.update((l) => toggle(l, item.id, Date.now()))} />
         {#if editing === item.id}
-          <!-- svelte-ignore a11y_autofocus -->
-          <input class="edit" use:typingField bind:value={editText} autofocus onkeydown={(e) => e.key === 'Enter' && saveEdit(item.id)} onblur={() => saveEdit(item.id)} />
+          <input class="edit" use:typingField={{ autofocus: true }} bind:value={editText} onkeydown={(e) => e.key === 'Enter' && saveEdit(item.id)} onblur={() => saveEdit(item.id)} />
         {:else}
           <span class="text" role="button" tabindex="-1" ondblclick={() => { editing = item.id; editText = item.text; }}>{item.text}</span>
         {/if}

@@ -37,6 +37,8 @@ pub struct NotchState {
     /// Oculto porque hay una app a pantalla completa.
     hidden: AtomicBool,
     glass: Mutex<Option<glass::GlassMode>>,
+    /// Modo teclado activo: al recolocar o volver a mostrar no se repone WS_EX_NOACTIVATE.
+    keyboard: AtomicBool,
 }
 
 fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -91,7 +93,11 @@ pub fn place(app: &AppHandle) {
 fn apply_no_activate(win: &WebviewWindow) {
     #[cfg(windows)]
     if let Ok(hwnd) = win.hwnd() {
+        let keyboard = win.state::<NotchState>().keyboard.load(Ordering::Relaxed);
         win32::make_no_activate(hwnd.0 as isize);
+        if keyboard {
+            win32::set_activatable(hwnd.0 as isize, true);
+        }
     }
     #[cfg(not(windows))]
     let _ = win;
@@ -101,6 +107,7 @@ fn apply_no_activate(win: &WebviewWindow) {
 #[tauri::command]
 pub fn notch_keyboard(app: AppHandle, on: bool) {
     let Some(win) = notch_window(&app) else { return };
+    app.state::<NotchState>().keyboard.store(on, Ordering::Relaxed);
     #[cfg(windows)]
     if let Ok(hwnd) = win.hwnd() {
         win32::set_activatable(hwnd.0 as isize, on);

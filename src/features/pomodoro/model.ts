@@ -66,6 +66,16 @@ export function focusToday(s: PomoState, now: number): number {
 /** Valida datos guardados. */
 export function migratePomo(raw: unknown): PomoState {
   const r = raw as Partial<PomoState> | null;
-  if (!r || typeof r !== 'object' || typeof r.phase !== 'string') return initialPomo();
-  return { ...initialPomo(), ...r, focusLog: r.focusLog && typeof r.focusLog === 'object' ? r.focusLog : {} };
+  const phases: Phase[] = ['idle', 'focus', 'short', 'long'];
+  const numOrNull = (v: unknown) => v === null || v === undefined || typeof v === 'number';
+  if (!r || typeof r !== 'object' || !phases.includes(r.phase as Phase) || !numOrNull(r.endsAt) || !numOrNull(r.pausedLeftMs)) {
+    return initialPomo();
+  }
+  const log = r.focusLog && typeof r.focusLog === 'object' ? r.focusLog : {};
+  return {
+    ...initialPomo(),
+    ...r,
+    session: typeof r.session === 'number' && r.session >= 1 ? r.session : 1,
+    focusLog: Object.fromEntries(Object.entries(log).filter(([, v]) => typeof v === 'number')),
+  };
 }

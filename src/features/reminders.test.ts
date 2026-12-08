@@ -1,4 +1,4 @@
-import { dueReminders, pomoReminder } from './reminders';
+import { dueReminders, pomoReminder, gate } from './reminders';
 import { defaultSettings } from '../lib/settings';
 import { add, type Todo } from './todo/model';
 import { initialWater } from './water/model';
@@ -61,4 +61,31 @@ test('overdue_reminders_fire_once', () => {
 test('old_overdue_skipped', () => {
   const todos = add([], 'x', at(8));
   expect(dueReminders(base(at(10), { todos }))).toEqual([]);
+});
+
+test('late_event_reminder_says_real_minutes_or_now', () => {
+  const events: CalEvent[] = [{ uid: 'u', title: 'Médico', start: at(15), end: at(16), allDay: false }];
+  // Se abre la app tarde: faltan 4 min, no 10.
+  expect(dueReminders(base(at(14, 56), { events })).map((r) => r.text)).toEqual(['Médico en 4 min']);
+  // Ya empezó y sigue en curso: "ahora".
+  expect(dueReminders(base(at(15, 20), { events })).map((r) => r.text)).toEqual(['Médico ahora']);
+  // Ya terminó: nada.
+  expect(dueReminders(base(at(16, 5), { events }))).toEqual([]);
+});
+
+test('todo_start_not_reminded_after_its_end', () => {
+  const todos = add([], 'Reunión corta', at(10), at(10, 30));
+  expect(dueReminders(base(at(10, 40), { todos }))).toEqual([]);
+});
+
+test('gate_holds_reminders_during_fullscreen_and_delivers_after', () => {
+  const a = { id: 'a', icon: '', text: 'A' };
+  const b = { id: 'b', icon: '', text: 'B' };
+  let g = gate(true, [], [a]);
+  expect(g.show).toEqual([]);
+  g = gate(true, g.queue, [a, b]); // el mismo id no se duplica
+  expect(g.queue).toEqual([a, b]);
+  g = gate(false, g.queue, [b]);
+  expect(g.show).toEqual([a, b]);
+  expect(g.queue).toEqual([]);
 });

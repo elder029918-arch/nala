@@ -7,6 +7,9 @@ import { hudToast, alertToast, batteryToast, type Mapped, type HudEvent, type Al
 
 export const toasts = writable<Toast[]>([]);
 let fullscreen = false;
+
+/** Hay una app a pantalla completa (el notch está oculto). */
+export const isFullscreen = () => fullscreen;
 let timer: ReturnType<typeof setInterval> | undefined;
 
 function add(m: Mapped | null): void {

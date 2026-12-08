@@ -1,5 +1,5 @@
 // Tareas como funciones puras.
-import { dayKey } from '../../lib/day';
+import { addDays, dayKey, startOfDay } from '../../lib/day';
 
 export interface Todo {
   id: string;
@@ -42,11 +42,13 @@ export function doneToday(list: Todo[], now: number): number {
   return list.filter((x) => x.done && x.doneAt !== null && dayKey(x.doneAt) === today).length;
 }
 
-/** Tareas de hoy: sin hora o con inicio hoy (y las hechas hoy). Pendientes primero, por hora. */
+/** Tareas de hoy: sin hora, con inicio hoy o pendientes de días anteriores (y las hechas hoy).
+ *  Pendientes primero, por hora. */
 export function todayList(list: Todo[], now: number): Todo[] {
   const today = dayKey(now);
+  const tomorrow = addDays(startOfDay(now), 1);
   const isToday = (x: Todo) =>
-    x.done ? x.doneAt !== null && dayKey(x.doneAt) === today : x.start === null || dayKey(x.start) === today;
+    x.done ? x.doneAt !== null && dayKey(x.doneAt) === today : x.start === null || x.start < tomorrow;
   const order = (x: Todo) => x.start ?? Number.MAX_SAFE_INTEGER;
   return list
     .filter(isToday)

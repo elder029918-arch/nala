@@ -23,6 +23,8 @@ pub enum IcsError {
 
 /// Límite de repeticiones generadas por evento (protege contra reglas sin fin).
 const MAX_OCCURRENCES: usize = 2000;
+/// Pasos máximos de una regla (≈ 270 años diarios), para no girar sin fin.
+const MAX_STEPS: i64 = 100_000;
 const DAY_MS: i64 = 86_400_000;
 
 /// Cómo se interpreta una fecha: UTC, una zona IANA o la hora local de Windows.
@@ -148,8 +150,9 @@ fn add_months(d: NaiveDate, months: i64) -> Option<NaiveDate> {
     NaiveDate::from_ymd_opt((total / 12) as i32, (total % 12) as u32 + 1, d.day())
 }
 
-/// Fechas (en la zona del evento) de cada repetición, hasta `to_ms`.
-fn expand(start: &Stamp, rrule: Option<&str>, to_ms: i64) -> Vec<NaiveDateTime> {
+/// Fechas (en la zona del evento) de cada repetición entre `min_ms` y `to_ms`.
+/// COUNT cuenta desde DTSTART; el tope de seguridad solo cuenta las que caen en el rango.
+fn expand(start: &Stamp, rrule: Option<&str>, min_ms: i64, to_ms: i64) -> Vec<NaiveDateTime> {
     let Some(rule) = rrule else { return vec![start.naive] };
     let mut freq = "";
     let mut interval: i64 = 1;
@@ -176,7 +179,8 @@ fn expand(start: &Stamp, rrule: Option<&str>, to_ms: i64) -> Vec<NaiveDateTime> 
     let first = start.naive.date();
     let week_start = first - Duration::days(first.weekday().num_days_from_monday() as i64);
     let mut out = vec![];
-    for k in 0..MAX_OCCURRENCES as i64 {
+    let mut emitted = 0usize;
+    for k in 0..MAX_STEPS {
         let dates: Vec<NaiveDate> = match freq {
             "D" => vec![first + Duration::days(k * interval)],
             "W" if byday.is_empty() => vec![first + Duration::weeks(k * interval)],
@@ -196,8 +200,11 @@ fn expand(start: &Stamp, rrule: Option<&str>, to_ms: i64) -> Vec<NaiveDateTime> 
                 past_end = true;
                 break;
             }
-            out.push(naive);
-            if count.is_some_and(|c| out.len() >= c) || out.len() >= MAX_OCCURRENCES {
+            emitted += 1;
+            if ms >= min_ms {
+                out.push(naive);
+            }
+            if count.is_some_and(|c| emitted >= c) || out.len() >= MAX_OCCURRENCES {
                 return out;
             }
         }
@@ -244,7 +251,8 @@ pub fn parse(text: &str, from: DateTime<Utc>, to: DateTime<Utc>) -> Result<Vec<E
         let Some(start) = raw.start else { continue };
         let is_master = raw.recurrence_id.is_none();
         let rrule = if is_master { raw.rrule.as_deref() } else { None };
-        for naive in expand(&start, rrule, to_ms) {
+        // Margen de 32 días para eventos largos que empezaron antes del rango.
+        for naive in expand(&start, rrule, from_ms - 32 * DAY_MS, to_ms) {
             let occ = start.at(naive);
             let Some(s_ms) = occ.ms() else { continue };
             if raw.exdates.contains(&s_ms) || (is_master && moved.get(&raw.uid).is_some_and(|m| m.contains(&s_ms))) {
@@ -330,6 +338,36 @@ mod tests {
         let text = cal("BEGIN:VEVENT\r\nUID:f\r\nSUMMARY:x\r\nDTSTART:20261201T080000Z\r\nRRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20261207T235959Z\r\nEND:VEVENT\r\n");
         let (f, t) = range();
         assert_eq!(parse(&text, f, t).unwrap().len(), 4); // 1, 3, 5, 7
+    }
+
+    #[test]
+    fn old_daily_rule_without_until_still_shows_today() {
+        // Diario desde 2019: más de 2000 repeticiones antes del rango.
+        let text = cal("BEGIN:VEVENT
+UID:old
+SUMMARY:Diario
+DTSTART:20190101T090000Z
+RRULE:FREQ=DAILY
+END:VEVENT
+");
+        let (f, t) = range();
+        let ev = parse(&text, f, t).unwrap();
+        assert!(!ev.is_empty());
+        assert!(ev.iter().all(|e| e.start >= f.timestamp_millis() && e.start <= t.timestamp_millis()));
+    }
+
+    #[test]
+    fn old_rule_with_count_counts_from_dtstart() {
+        // 10 veces desde 2019: ya terminó, no aparece en 2026.
+        let text = cal("BEGIN:VEVENT
+UID:c10
+SUMMARY:x
+DTSTART:20190101T090000Z
+RRULE:FREQ=DAILY;COUNT=10
+END:VEVENT
+");
+        let (f, t) = range();
+        assert!(parse(&text, f, t).unwrap().is_empty());
     }
 
     #[test]

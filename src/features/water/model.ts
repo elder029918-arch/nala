@@ -78,5 +78,6 @@ export function nextReminder(s: WaterState, cfg: WaterSettings, now: number): nu
 export function migrateWater(raw: unknown): WaterState {
   const r = raw as Partial<WaterState> | null;
   if (!r || typeof r !== 'object' || !r.log || typeof r.log !== 'object') return initialWater();
-  return { log: r.log, snoozedUntil: typeof r.snoozedUntil === 'number' ? r.snoozedUntil : null };
+  const log = Object.fromEntries(Object.entries(r.log).filter(([, v]) => typeof v === 'number' && Number.isFinite(v)));
+  return { log, snoozedUntil: typeof r.snoozedUntil === 'number' ? r.snoozedUntil : null };
 }

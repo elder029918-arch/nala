@@ -61,3 +61,9 @@ test('done_yesterday_hidden_from_today_list', () => {
   l = toggle(l, l[0].id, day(9, 7));
   expect(todayList(l, day(12))).toHaveLength(0);
 });
+
+test('unfinished_task_from_yesterday_stays_in_today_list', () => {
+  let l = add([], 'Llamar al banco', day(15, 7), day(16, 7));
+  l = add(l, 'mañana', day(9, 9));
+  expect(todayList(l, day(12)).map((x) => x.text)).toEqual(['Llamar al banco']);
+});

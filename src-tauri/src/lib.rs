@@ -47,6 +47,7 @@ pub fn run() {
             lyrics::fetch_lyrics,
             store::load_data,
             store::save_data,
+            store::backup_data,
             calendar::calendar_events
         ])
         .setup(|app| {
