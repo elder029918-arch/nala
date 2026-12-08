@@ -7,8 +7,9 @@ use super::provider::{AiError, AiProvider, ChatMsg};
 use super::sse::{parse_line, SseLine};
 
 pub const BASE: &str = "https://api.groq.com/openai/v1";
-pub const DEFAULT_MODEL: &str = "llama-3.3-70b-versatile";
-pub const MODELS: [&str; 4] = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "openai/gpt-oss-20b"];
+/// Los Llama 3.x se apagaron en Groq el 16/08/2026; gpt-oss es el reemplazo que recomienda Groq.
+pub const DEFAULT_MODEL: &str = "openai/gpt-oss-120b";
+pub const MODELS: [&str; 2] = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const USER_AGENT: &str = "Nala/0.9";
 
 pub struct GroqProvider {
@@ -28,6 +29,16 @@ impl GroqProvider {
     }
 }
 
+/// Error a partir de una respuesta HTTP fallida de Groq, leyendo su cuerpo JSON.
+pub fn error_from_body(status: u16, body: &str) -> AiError {
+    let v: serde_json::Value = serde_json::from_str(body).unwrap_or_default();
+    let code = v["error"]["code"].as_str().unwrap_or("");
+    if matches!(code, "model_decommissioned" | "model_not_found") {
+        return AiError::Model;
+    }
+    AiError::from_status(status)
+}
+
 /// Traduce un error de ureq a uno que entienda el usuario.
 pub fn map_err(e: ureq::Error) -> AiError {
     match e {
@@ -40,12 +51,20 @@ pub fn map_err(e: ureq::Error) -> AiError {
 
 impl AiProvider for GroqProvider {
     fn stream(&self, msgs: &[ChatMsg], model: &str, on_delta: &mut dyn FnMut(&str) -> bool) -> Result<(), AiError> {
-        let resp = Self::agent()
+        let agent: ureq::Agent =
+            ureq::Agent::config_builder().timeout_connect(Some(Duration::from_secs(10))).http_status_as_error(false).build().into();
+        let resp = agent
             .post(&format!("{}/chat/completions", self.base))
             .header("Authorization", &format!("Bearer {}", self.key))
             .header("User-Agent", USER_AGENT)
             .send_json(serde_json::json!({ "model": model, "stream": true, "messages": msgs }))
             .map_err(map_err)?;
+        let status = resp.status().as_u16();
+        if !(200..300).contains(&status) {
+            // El cuerpo explica el motivo (modelo retirado, etc.); no contiene la clave.
+            let body = resp.into_body().with_config().limit(8192).read_to_string().unwrap_or_default();
+            return Err(error_from_body(status, &body));
+        }
         let reader = BufReader::new(resp.into_body().into_reader());
         for line in reader.lines() {
             let line = line.map_err(|_| AiError::Offline)?;
@@ -76,6 +95,17 @@ impl AiProvider for GroqProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_model_error_says_so() {
+        let body = r#"{"error":{"message":"The model `llama-3.3-70b-versatile` has been decommissioned","type":"invalid_request_error","code":"model_decommissioned"}}"#;
+        assert_eq!(error_from_body(400, body), AiError::Model);
+        let body = r#"{"error":{"message":"The model `x` does not exist","code":"model_not_found"}}"#;
+        assert_eq!(error_from_body(404, body), AiError::Model);
+        assert_eq!(error_from_body(401, "{}"), AiError::InvalidKey);
+        assert_eq!(error_from_body(429, "{}"), AiError::RateLimited);
+        assert_eq!(error_from_body(500, "no json"), AiError::Other);
+    }
 
     /// Servidor local de una sola respuesta; devuelve la URL base.
     fn serve(status: u16, body: &'static str) -> String {

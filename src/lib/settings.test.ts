@@ -1,4 +1,4 @@
-import { defaultSettings, defaultMascotSettings } from './settings';
+import { AI_MODELS, defaultSettings, defaultMascotSettings } from './settings';
 
 test('valores por defecto iguales a los de Rust', () => {
   expect(defaultSettings.userName).toBe('Elder');
@@ -24,6 +24,8 @@ it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa',
   expect(defaultSettings.lastSeenVersion).toBe('');
   expect(defaultSettings.notifications).toEqual({ enabled: true, preview: true });
   expect(defaultSettings.voice).toEqual({ enabled: true, shortcut: 'Ctrl+Space', wakeWord: true });
+  expect(defaultSettings.ai.model).toBe('openai/gpt-oss-120b');
+  expect(AI_MODELS).not.toContain('llama-3.3-70b-versatile');
   expect(defaultSettings.remote).toEqual({ enabled: false, token: '' });
 });
 

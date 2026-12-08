@@ -115,7 +115,8 @@ export interface WidgetSettings {
   };
 }
 
-export const AI_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+/** Los Llama 3.x se apagaron en Groq el 16/08/2026. */
+export const AI_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
 export interface Settings {
   version: number;
@@ -220,7 +221,7 @@ export const defaultSettings: Settings = {
   calendar: { icalUrl: '', weekStart: 'monday', reminderMin: 10 },
   shelf: { clearOnStart: false },
   clipboard: { enabled: true, remember: false },
-  ai: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+  ai: { provider: 'groq', model: 'openai/gpt-oss-120b' },
   location: null,
   weather: { unit: 'c' },
   prayer: { method: 'mwl', asr: 'shafi', remind: 'atTime', sound: true, pauseMusic: false },

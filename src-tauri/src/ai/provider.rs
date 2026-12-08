@@ -15,6 +15,8 @@ pub enum AiError {
     InvalidKey,
     Blocked,
     NoKey,
+    /// El modelo elegido ya no existe en Groq (Groq retira modelos con el tiempo).
+    Model,
     Other,
 }
 
@@ -27,6 +29,7 @@ impl AiError {
             AiError::InvalidKey => "La clave de Groq no es válida",
             AiError::Blocked => "La red bloqueó la conexión con Groq",
             AiError::NoKey => "Pega tu clave de Groq en Ajustes → Pregúntale a Nala",
+            AiError::Model => "Ese modelo ya no está en Groq; elige otro en Ajustes → Pregúntale a Nala",
             AiError::Other => "Algo salió mal; inténtalo de nuevo",
         }
     }

@@ -822,14 +822,24 @@ mod tests {
         assert!(!s.shelf.clear_on_start);
         assert!(s.clipboard.enabled && !s.clipboard.remember);
         assert_eq!(s.ai.provider, AiProviderKind::Groq);
-        assert_eq!(s.ai.model, "llama-3.3-70b-versatile");
+        assert_eq!(s.ai.model, "openai/gpt-oss-120b");
     }
 
     #[test]
     fn unknown_ai_model_falls_back_to_default() {
         let mut s = Settings::default();
         s.ai.model = "otro".into();
-        assert_eq!(sanitize(s).ai.model, "llama-3.3-70b-versatile");
+        assert_eq!(sanitize(s).ai.model, "openai/gpt-oss-120b");
+    }
+
+    #[test]
+    fn retired_llama_models_move_to_gpt_oss() {
+        // Groq apagó los Llama el 16/08/2026: quien los tenía guardados pasa al modelo por defecto.
+        for old in ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"] {
+            let mut s = Settings::default();
+            s.ai.model = old.into();
+            assert_eq!(sanitize(s).ai.model, "openai/gpt-oss-120b", "{old}");
+        }
     }
 
     #[test]
