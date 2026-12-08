@@ -632,6 +632,12 @@ pub fn sync_autostart_from_system(app: &AppHandle) {
     }
 }
 
+/// Lo que solo cambia Rust (el token del móvil) no se toma de la ventana de Ajustes.
+pub fn keep_server_owned(mut incoming: Settings, current: &Settings) -> Settings {
+    incoming.remote.token = current.remote.token.clone();
+    incoming
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<'_, SettingsState>) -> Settings {
     state.0.lock().unwrap().clone()
@@ -643,7 +649,7 @@ pub fn set_settings(
     state: State<'_, SettingsState>,
     settings: Settings,
 ) -> Result<Settings, String> {
-    let s = sanitize(settings);
+    let s = keep_server_owned(sanitize(settings), &state.0.lock().unwrap());
     apply_autostart(&app, s.start_with_windows);
     save_to(&data_dir(), &s).map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = s.clone();
@@ -651,6 +657,7 @@ pub fn set_settings(
     crate::notch::place(&app);
     crate::notch::refresh_glass(&app);
     crate::voice::apply(&app);
+    crate::remote::apply(&app);
     Ok(s)
 }
 
@@ -676,6 +683,18 @@ mod tests {
         let mut s = Settings::default();
         s.voice.shortcut = "Ctrl+Alt+KeyV".into();
         assert_eq!(sanitize(s).voice.shortcut, "Ctrl+Alt+KeyV");
+    }
+
+    #[test]
+    fn saving_from_the_window_keeps_the_remote_token() {
+        let mut current = Settings::default();
+        current.remote.token = "a".repeat(32);
+        let mut incoming = Settings::default();
+        incoming.remote.enabled = true;
+        incoming.remote.token = "otro".into();
+        let s = keep_server_owned(incoming, &current);
+        assert!(s.remote.enabled);
+        assert_eq!(s.remote.token, "a".repeat(32));
     }
 
     #[test]

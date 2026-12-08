@@ -25,6 +25,8 @@ chrono = "0.4"
 chrono-tz = "0.10"
 tauri-plugin-updater = "2"
 cpal = "0.16"
+tiny_http = "0.12"
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"
@@ -75,5 +77,4 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
-tiny_http = "0.12"
 tempfile = "3"

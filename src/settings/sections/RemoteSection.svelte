@@ -1,0 +1,73 @@
+<script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
+  import Row from '../Row.svelte';
+  import { form, save } from '../controls.svelte';
+
+  let info = $state<{ url: string; qrSvg: string } | null>(null);
+  let error = $state('');
+
+  async function refresh() {
+    if (!form.s.remote.enabled) {
+      info = null;
+      error = '';
+      return;
+    }
+    try {
+      info = await invoke<{ url: string; qrSvg: string }>('remote_info');
+      error = '';
+    } catch (e) {
+      info = null;
+      error = String(e);
+    }
+  }
+  $effect(() => {
+    void form.s.remote.enabled;
+    refresh();
+  });
+
+  async function toggle() {
+    await save();
+    refresh();
+  }
+  async function newToken() {
+    try {
+      info = await invoke<{ url: string; qrSvg: string }>('remote_new_token');
+      error = '';
+    } catch (e) {
+      error = String(e);
+    }
+  }
+</script>
+
+<h2>Móvil</h2>
+<Row label="Permitir el control desde el móvil" hint="Música, volumen, abrir apps y «Dile algo a Nala» desde el navegador del móvil">
+  <input type="checkbox" bind:checked={form.s.remote.enabled} onchange={toggle} />
+</Row>
+{#if form.s.remote.enabled}
+  {#if info}
+    <div class="qr">
+      <!-- SVG generado en Rust a partir de la dirección local; no viene de fuera. -->
+      <div class="code">{@html info.qrSvg}</div>
+      <div class="how">
+        <p>Escanéalo con la cámara del móvil (conectado a la misma Wi-Fi).</p>
+        <p class="url">{info.url}</p>
+        <button onclick={newToken}>Generar enlace nuevo</button>
+        <p class="small">El enlace nuevo deja sin acceso a los móviles que usaban el anterior.</p>
+      </div>
+    </div>
+  {:else if error}
+    <p class="err">{error}</p>
+  {/if}
+  <p class="note">Solo funciona en tu red local. La primera vez Windows te pedirá permiso en el cortafuegos: permite las <b>redes privadas</b>. Para dictar, usa el micrófono del teclado del móvil.</p>
+{/if}
+
+<style>
+  .qr { display: flex; gap: 18px; align-items: center; margin: 8px 0 12px; }
+  .code { background: #fff; border-radius: 14px; padding: 8px; line-height: 0; flex-shrink: 0; }
+  .code :global(svg) { width: 170px; height: 170px; }
+  .how p { margin: 0 0 8px; font-size: 13px; }
+  .url { font-family: ui-monospace, Consolas, monospace; font-size: 11px !important; opacity: 0.6; word-break: break-all; }
+  .small { font-size: 11px !important; opacity: 0.55; margin-top: 8px !important; }
+  .err { color: #ff8a7a; font-size: 13px; }
+  .note { font-size: 12px; opacity: 0.7; margin-top: 12px; line-height: 1.5; }
+</style>

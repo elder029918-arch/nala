@@ -98,7 +98,9 @@ pub fn on_wake(app: &AppHandle, heard: &str) {
     if rest.is_empty() {
         begin(app, true);
     } else {
-        exclusive(app, move |app, _| act(app, rest));
+        exclusive(app, move |app, _| {
+            act(app, rest);
+        });
     }
 }
 
@@ -138,7 +140,9 @@ fn session(app: &AppHandle, stop: &AtomicBool, end_on_silence: bool) {
     drop(pcm);
     match stt::transcribe(crate::ai::groq::BASE, &key, wav) {
         Ok(text) if text.trim().is_empty() => emit(app, VoiceEvent::error("No te entendí")),
-        Ok(text) => act(app, text),
+        Ok(text) => {
+            act(app, text);
+        }
         Err(crate::ai::provider::AiError::Offline) => {
             *OFFLINE_AT.lock().unwrap() = Some(std::time::Instant::now());
             emit(app, VoiceEvent::error("Sin conexión: dilo otra vez y lo entiendo sin internet"))
@@ -163,20 +167,24 @@ fn offline_session(app: &AppHandle, no_key: bool) {
     }
     emit(app, VoiceEvent::listening(0.0));
     match offline::recognize_once() {
-        Some(text) => act(app, text),
+        Some(text) => {
+            act(app, text);
+        }
         None => emit(app, VoiceEvent::error("No te entendí")),
     }
 }
 
 /// Ejecuta lo entendido y lo cuenta en el notch.
-pub fn act(app: &AppHandle, text: String) {
+pub fn act(app: &AppHandle, text: String) -> crate::assistant::actions::Outcome {
     emit(app, VoiceEvent::thinking(Some(text.clone())));
     let out = crate::assistant::actions::run_text(app, &text);
-    if out.ok {
-        emit(app, VoiceEvent::done(text, out.text));
+    let ev = if out.ok {
+        VoiceEvent::done(text, out.text.clone())
     } else {
-        emit(app, VoiceEvent { state: "error", level: None, text: Some(text), result: Some(out.text) });
-    }
+        VoiceEvent { state: "error", level: None, text: Some(text), result: Some(out.text.clone()) }
+    };
+    emit(app, ev);
+    out
 }
 
 /// Estado para Ajustes → Voz: reconocimiento local y si hay clave de Groq.

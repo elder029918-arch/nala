@@ -1,4 +1,5 @@
 mod voice;
+mod remote;
 mod assistant;
 mod ai;
 mod alerts;
@@ -49,6 +50,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             voice::voice_status,
             voice::voice_open_speech_settings,
+            remote::remote_info,
+            remote::remote_new_token,
             assistant::actions::assistant_run,
             settings::get_settings,
             settings::set_settings,
@@ -106,6 +109,7 @@ pub fn run() {
             ai::register_shortcut(app.handle());
             voice::apply(app.handle());
             voice::offline::spawn_wake(app.handle().clone());
+            remote::apply(app.handle());
             calendar::spawn(app.handle().clone());
             notify::spawn(app.handle().clone());
             Ok(())

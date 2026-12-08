@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<title>Nala</title>
+<style>
+  :root { color-scheme: dark; --accent: #bf5af2; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; min-height: 100vh; background: #000; color: #fff; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding: max(18px, env(safe-area-inset-top)) 18px 28px; }
+  h1 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
+  .card { background: #111113; border-radius: 22px; padding: 16px; margin-bottom: 14px; }
+  .now { display: flex; gap: 14px; align-items: center; }
+  .art { width: 64px; height: 64px; border-radius: 14px; background: #1c1c1f; object-fit: cover; flex-shrink: 0; }
+  .meta { min-width: 0; }
+  .title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .artist { opacity: .6; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controls { display: flex; justify-content: center; gap: 22px; margin-top: 16px; }
+  button { font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 999px; cursor: pointer; transition: transform .12s, background .12s; }
+  button:active { transform: scale(.92); background: #2c2c2e; }
+  .ctl { width: 54px; height: 54px; font-size: 20px; }
+  .ctl.main { width: 64px; height: 64px; background: #fff; color: #000; }
+  label { display: block; font-size: 12px; opacity: .6; margin-bottom: 8px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .apps button { padding: 12px 10px; border-radius: 14px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  form { display: flex; gap: 8px; }
+  input[type=text] { flex: 1; min-width: 0; font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 14px; padding: 12px 14px; outline: none; }
+  input[type=text]:focus { box-shadow: 0 0 0 2px var(--accent); }
+  form button { padding: 0 18px; border-radius: 14px; background: var(--accent); font-weight: 700; }
+  .reply { font-size: 13px; margin-top: 10px; min-height: 1.4em; opacity: .85; }
+  .reply.err { color: #ff453a; }
+  .msg { text-align: center; opacity: .6; padding: 40px 0; }
+</style>
+</head>
+<body>
+<h1>Nala · control</h1>
+<div id="app">
+  <div class="card">
+    <div class="now">
+      <img class="art" id="art" alt="">
+      <div class="meta"><div class="title" id="title">Nada sonando</div><div class="artist" id="artist"></div></div>
+    </div>
+    <div class="controls">
+      <button class="ctl" data-media="prev" aria-label="Anterior">⏮</button>
+      <button class="ctl main" id="play" data-media="toggle" aria-label="Reproducir o pausar">▶</button>
+      <button class="ctl" data-media="next" aria-label="Siguiente">⏭</button>
+    </div>
+  </div>
+  <div class="card">
+    <label for="vol">Volumen</label>
+    <input type="range" id="vol" min="0" max="100" step="5" value="50">
+  </div>
+  <div class="card">
+    <label>Abrir</label>
+    <div class="apps" id="apps"></div>
+  </div>
+  <div class="card">
+    <label for="say">Dile algo a Nala</label>
+    <form id="form"><input type="text" id="say" maxlength="500" placeholder="«pon música de Shakira»" autocomplete="off"><button>Ir</button></form>
+    <div class="reply" id="reply"></div>
+  </div>
+</div>
+<script>
+  const token = new URLSearchParams(location.search).get('t') || '';
+  const $ = (id) => document.getElementById(id);
+  async function api(path, body) {
+    const r = await fetch(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { 'X-Nala-Token': token, 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (r.status === 401) throw new Error('auth');
+    return r.json();
+  }
+  function lost() {
+    $('app').innerHTML = '<p class="msg">Este enlace ya no vale. Escanea el código QR de Ajustes → Móvil otra vez.</p>';
+  }
+  async function refresh() {
+    try {
+      const s = await api('/api/state');
+      const m = s.media;
+      $('title').textContent = m ? (m.title || m.app) : 'Nada sonando';
+      $('artist').textContent = m ? m.artist : '';
+      $('play').textContent = m && m.playing ? '⏸' : '▶';
+      if (m && m.art) $('art').src = m.art; else $('art').removeAttribute('src');
+    } catch (e) { if (e.message === 'auth') { lost(); clearInterval(timer); } }
+  }
+  document.querySelectorAll('[data-media]').forEach((b) =>
+    b.addEventListener('click', () => api('/api/media/' + b.dataset.media, {}).then(() => setTimeout(refresh, 400)).catch(() => {})),
+  );
+  $('vol').addEventListener('change', (e) => api('/api/volume', { level: Number(e.target.value) }).catch(() => {}));
+  async function say(text) {
+    $('reply').className = 'reply';
+    $('reply').textContent = '…';
+    try {
+      const r = await api('/api/say', { text });
+      $('reply').textContent = r.text;
+      if (!r.ok) $('reply').className = 'reply err';
+    } catch (e) { $('reply').textContent = 'No pude hablar con Nala'; $('reply').className = 'reply err'; }
+  }
+  $('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = $('say').value.trim();
+    if (t) { say(t); $('say').value = ''; }
+  });
+  api('/api/apps').then((apps) => {
+    for (const name of apps) {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.addEventListener('click', () => say('abre ' + name));
+      $('apps').appendChild(b);
+    }
+  }).catch(() => {});
+  refresh();
+  const timer = setInterval(refresh, 2000);
+</script>
+</body>
+</html>
