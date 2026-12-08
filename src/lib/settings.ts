@@ -77,6 +77,13 @@ export interface ClipboardSettings {
   remember: boolean;
 }
 
+export interface AiSettings {
+  provider: 'groq' | 'mock';
+  model: string;
+}
+
+export const AI_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
+
 export interface Settings {
   version: number;
   userName: string;
@@ -106,6 +113,7 @@ export interface Settings {
   calendar: CalendarSettings;
   shelf: ShelfSettings;
   clipboard: ClipboardSettings;
+  ai: AiSettings;
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -152,7 +160,7 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
-  pages: ['music', 'pomodoro', 'todo', 'water', 'calendar', 'shelf', 'home'].map((id) => ({ id, enabled: true })),
+  pages: ['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'shelf', 'home'].map((id) => ({ id, enabled: true })),
   pageIcons: true,
   showClock: true,
   music: { ...defaultMusicSettings },
@@ -164,6 +172,7 @@ export const defaultSettings: Settings = {
   calendar: { icalUrl: '', weekStart: 'monday', reminderMin: 10 },
   shelf: { clearOnStart: false },
   clipboard: { enabled: true, remember: false },
+  ai: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

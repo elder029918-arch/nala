@@ -18,11 +18,12 @@
   import { lyricLines, currentLine } from '../lib/lyrics';
   import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { dropPaths } from '../features/shelf/store';
   import OcrCard from './OcrCard.svelte';
   import { ocr, dismissOcr } from './ocrStore';
+  import { chatRequest } from '../features/chat/store';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -72,6 +73,16 @@
   });
   $effect(() => {
     if (!open) dismissOcr();
+  });
+  // Atajo del chat o botones del OCR: abrir en la página del chat.
+  $effect(() => {
+    if (!$chatRequest) return;
+    untrack(() => {
+      clearTimeout(timer);
+      open = true;
+      const i = allPages.findIndex((x) => x.id === 'chat');
+      if (i >= 0) pageIndex = i;
+    });
   });
 
   // Arrastrar archivos encima del notch lo abre en la Estantería; soltarlos los guarda.

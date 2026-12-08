@@ -11,6 +11,7 @@
   import WaterSection from './sections/WaterSection.svelte';
   import CalendarSection from './sections/CalendarSection.svelte';
   import ShelfSection from './sections/ShelfSection.svelte';
+  import AiSection from './sections/AiSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -23,6 +24,7 @@
     { id: 'water', label: 'Agua', component: WaterSection },
     { id: 'calendar', label: 'Calendario', component: CalendarSection },
     { id: 'shelf', label: 'Estantería y OCR', component: ShelfSection },
+    { id: 'ai', label: 'Pregúntale a Nala', component: AiSection },
     { id: 'hud', label: 'HUD y avisos', component: HudSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
   ];

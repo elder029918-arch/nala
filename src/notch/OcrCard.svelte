@@ -2,6 +2,18 @@
   import { invoke } from '@tauri-apps/api/core';
   import { ocr, dismissOcr } from './ocrStore';
   import { t } from '../lib/i18n/es';
+  import { onMount } from 'svelte';
+  import { aiStatus, openChat, refreshAiStatus } from '../features/chat/store';
+
+  onMount(() => void refreshAiStatus());
+
+  function hand(e: MouseEvent, mode: 'ask' | 'translate') {
+    stop(e);
+    const text = $ocr?.text;
+    if (!text) return;
+    dismissOcr();
+    openChat(mode, text);
+  }
 
   let copied = $state(false);
   const stop = (e: Event) => e.stopPropagation();
@@ -23,8 +35,8 @@
       <pre class="text">{$ocr.text}</pre>
       <div class="acts">
         <button onclick={copy}>{copied ? t('shelfCopied') : t('ocrCopy')}</button>
-        <button disabled title={t('ocrNeedsChat')}>{t('ocrAsk')}</button>
-        <button disabled title={t('ocrNeedsChat')}>{t('ocrTranslate')}</button>
+        <button disabled={!$aiStatus?.ready} title={$aiStatus?.ready ? '' : t('ocrNeedsChat')} onclick={(e) => hand(e, 'ask')}>{t('ocrAsk')}</button>
+        <button disabled={!$aiStatus?.ready} title={$aiStatus?.ready ? '' : t('ocrNeedsChat')} onclick={(e) => hand(e, 'translate')}>{t('ocrTranslate')}</button>
       </div>
     {:else if $ocr.error}
       <p class="err">{t(ERR[$ocr.error])}</p>

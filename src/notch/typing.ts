@@ -15,6 +15,13 @@ if (typeof window !== 'undefined') {
   window.addEventListener('blur', () => kb.windowBlur());
 }
 
+/** Pone el foco en un campo ya montado y entra en modo teclado (atajo del chat). */
+export function focusTyping(el: HTMLElement | undefined): void {
+  if (!el) return;
+  kb.enter();
+  setTimeout(() => el.focus(), 0);
+}
+
 /** Acción de Svelte para `<input>`/`<textarea>`: `use:typingField` o `use:typingField={{ autofocus: true }}`. */
 export function typingField(el: HTMLElement, opts: { autofocus?: boolean } = {}) {
   const check = () => setTimeout(() => kb.leaveUnlessTyping(document.activeElement), 100);

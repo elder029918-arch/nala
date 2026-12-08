@@ -91,7 +91,7 @@ pub struct PageEntry {
 }
 
 fn default_pages() -> Vec<PageEntry> {
-    ["music", "pomodoro", "todo", "water", "calendar", "shelf", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
+    ["chat", "music", "pomodoro", "todo", "water", "calendar", "shelf", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
 }
 
 /// Valores permitidos de "mostrar letras antes" (ms).

@@ -8,6 +8,7 @@ import TodoPage from './todo/TodoPage.svelte';
 import WaterPage from './water/WaterPage.svelte';
 import CalendarPage from './calendar/CalendarPage.svelte';
 import ShelfPage from './shelf/ShelfPage.svelte';
+import ChatPage from './chat/ChatPage.svelte';
 
 registerPage({ id: 'home', ...PAGE_META.home, component: HomePage });
 registerPage({ id: 'music', ...PAGE_META.music, component: MusicPage });
@@ -16,3 +17,4 @@ registerPage({ id: 'todo', ...PAGE_META.todo, component: TodoPage });
 registerPage({ id: 'water', ...PAGE_META.water, component: WaterPage });
 registerPage({ id: 'calendar', ...PAGE_META.calendar, component: CalendarPage });
 registerPage({ id: 'shelf', ...PAGE_META.shelf, component: ShelfPage });
+registerPage({ id: 'chat', ...PAGE_META.chat, component: ChatPage });
