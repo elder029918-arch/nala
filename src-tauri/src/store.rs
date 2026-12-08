@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// Nombres que el frontend puede leer y escribir (evita escribir fuera de la carpeta de datos).
 pub const NAMES: [&str; 5] = ["todos", "water", "pomodoro", "calendar", "shelf"];
 /// Nombres que solo usa Rust (el frontend no puede tocarlos).
-pub const INTERNAL: [&str; 1] = ["clipboard"];
+pub const INTERNAL: [&str; 2] = ["clipboard", "rates"];
 
 fn invalid(name: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, format!("nombre de datos no válido: {name}"))

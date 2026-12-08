@@ -1,8 +1,10 @@
+mod ai;
 mod alerts;
 mod battery;
 mod calendar;
 mod clipboard;
 mod hud;
+mod fx;
 mod lyrics;
 mod media;
 mod notch;
@@ -35,6 +37,7 @@ pub fn run() {
         .manage(media::MediaHolder::default())
         .manage(calendar::CalendarState::default())
         .manage(clipboard::ClipboardState::default())
+        .manage(ai::AiState::default())
         .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
@@ -63,7 +66,13 @@ pub fn run() {
             ocr::ocr_start,
             ocr::ocr_ready,
             ocr::ocr_finish,
-            ocr::ocr_languages
+            ocr::ocr_languages,
+            ai::ai_status,
+            ai::ai_set_key,
+            ai::ai_clear_key,
+            ai::ai_chat,
+            ai::ai_cancel,
+            fx::fx_rates
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -75,6 +84,7 @@ pub fn run() {
             hud::spawn(app.handle().clone());
             clipboard::spawn(app.handle().clone());
             ocr::register_shortcut(app.handle());
+            ai::register_shortcut(app.handle());
             calendar::spawn(app.handle().clone());
             Ok(())
         })

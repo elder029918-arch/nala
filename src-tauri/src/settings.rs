@@ -225,6 +225,27 @@ impl Default for ClipboardSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum AiProviderKind {
+    #[default]
+    Groq,
+    Mock,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AiSettings {
+    pub provider: AiProviderKind,
+    pub model: String,
+}
+
+impl Default for AiSettings {
+    fn default() -> Self {
+        Self { provider: AiProviderKind::Groq, model: crate::ai::groq::DEFAULT_MODEL.into() }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -256,6 +277,7 @@ pub struct Settings {
     pub calendar: CalendarSettings,
     pub shelf: ShelfSettings,
     pub clipboard: ClipboardSettings,
+    pub ai: AiSettings,
 }
 
 impl Default for Settings {
@@ -289,6 +311,7 @@ impl Default for Settings {
             calendar: CalendarSettings::default(),
             shelf: ShelfSettings::default(),
             clipboard: ClipboardSettings::default(),
+            ai: AiSettings::default(),
         }
     }
 }
@@ -328,6 +351,9 @@ pub fn sanitize(mut s: Settings) -> Settings {
         *TODO_LEAD_STEPS.iter().rev().min_by_key(|v| (**v as i64 - lead as i64).abs()).unwrap();
     s.calendar.reminder_min = s.calendar.reminder_min.min(120);
     s.calendar.ical_url = s.calendar.ical_url.trim().to_string();
+    if !crate::ai::groq::MODELS.contains(&s.ai.model.as_str()) {
+        s.ai.model = crate::ai::groq::DEFAULT_MODEL.into();
+    }
     let mut seen = std::collections::HashSet::new();
     s.pages.retain(|p| seen.insert(p.id.clone()));
     s
@@ -519,6 +545,15 @@ mod tests {
         assert!(s.page_icons && s.show_clock);
         assert!(!s.shelf.clear_on_start);
         assert!(s.clipboard.enabled && !s.clipboard.remember);
+        assert_eq!(s.ai.provider, AiProviderKind::Groq);
+        assert_eq!(s.ai.model, "llama-3.3-70b-versatile");
+    }
+
+    #[test]
+    fn unknown_ai_model_falls_back_to_default() {
+        let mut s = Settings::default();
+        s.ai.model = "otro".into();
+        assert_eq!(sanitize(s).ai.model, "llama-3.3-70b-versatile");
     }
 
     #[test]
