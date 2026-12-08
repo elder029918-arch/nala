@@ -184,6 +184,28 @@ pub fn save_to(dir: &Path, s: &Settings) -> io::Result<()> {
 
 pub struct SettingsState(pub Mutex<Settings>);
 
+/// Crea o borra la entrada de arranque de Windows (HKCU\...\Run) si no coincide.
+fn apply_autostart(app: &AppHandle, wanted: bool) {
+    use tauri_plugin_autostart::ManagerExt;
+    let launcher = app.autolaunch();
+    if launcher.is_enabled().unwrap_or(false) != wanted {
+        let _ = if wanted { launcher.enable() } else { launcher.disable() };
+    }
+}
+
+/// Al iniciar, el ajuste refleja lo que de verdad hay en Windows (alguien pudo borrar la entrada).
+pub fn sync_autostart_from_system(app: &AppHandle) {
+    use tauri::Manager;
+    use tauri_plugin_autostart::ManagerExt;
+    let Ok(enabled) = app.autolaunch().is_enabled() else { return };
+    let state = app.state::<SettingsState>();
+    let mut s = state.0.lock().unwrap();
+    if s.start_with_windows != enabled {
+        s.start_with_windows = enabled;
+        let _ = save_to(&data_dir(), &s);
+    }
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<'_, SettingsState>) -> Settings {
     state.0.lock().unwrap().clone()
@@ -196,6 +218,7 @@ pub fn set_settings(
     settings: Settings,
 ) -> Result<Settings, String> {
     let s = sanitize(settings);
+    apply_autostart(&app, s.start_with_windows);
     save_to(&data_dir(), &s).map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = s.clone();
     let _ = app.emit("nala://settings", &s);

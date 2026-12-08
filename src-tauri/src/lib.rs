@@ -2,6 +2,8 @@ mod battery;
 mod notch;
 mod presence;
 mod settings;
+mod tray;
+mod windows_mgr;
 
 use std::sync::Mutex;
 
@@ -9,6 +11,14 @@ use std::sync::Mutex;
 pub fn run() {
     let loaded = settings::load_from(&settings::data_dir());
     tauri::Builder::default()
+        // Debe ir primero: una segunda copia de nala.exe abre Ajustes en la que ya corre.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            windows_mgr::open_settings(app);
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
         .manage(settings::SettingsState(Mutex::new(loaded)))
         .manage(notch::NotchState::default())
         .manage(battery::PowerState::default())
@@ -20,9 +30,12 @@ pub fn run() {
             notch::list_monitors_cmd,
             notch::get_glass_mode,
             battery::get_power,
-            presence::get_presence
+            presence::get_presence,
+            windows_mgr::open_settings_cmd
         ])
         .setup(|app| {
+            settings::sync_autostart_from_system(app.handle());
+            tray::setup(app.handle())?;
             notch::setup(app.handle());
             presence::spawn(app.handle().clone());
             battery::spawn(app.handle().clone());

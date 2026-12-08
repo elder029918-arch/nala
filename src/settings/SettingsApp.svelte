@@ -1,5 +1,51 @@
 <script lang="ts">
-  import { t } from '../lib/i18n/es';
+  import { onMount } from 'svelte';
+  import General from './sections/General.svelte';
+  import NotchSection from './sections/NotchSection.svelte';
+  import MascotSection from './sections/MascotSection.svelte';
+  import { form, loadForm } from './controls.svelte';
+
+  const sections = [
+    { id: 'general', label: 'General', component: General },
+    { id: 'notch', label: 'Notch', component: NotchSection },
+    { id: 'mascot', label: 'Mascota', component: MascotSection },
+  ];
+  let active = $state('general');
+  let Current = $derived(sections.find((s) => s.id === active)!.component);
+  let ready = $state(false);
+
+  onMount(async () => {
+    await loadForm().catch(() => {});
+    ready = true;
+  });
 </script>
 
-<main><h1>{t('settingsTitle')}</h1></main>
+<div class="layout">
+  <nav>
+    <div class="brand">Nala</div>
+    {#each sections as s (s.id)}
+      <button class:active={active === s.id} onclick={() => (active = s.id)}>{s.label}</button>
+    {/each}
+  </nav>
+  <main>
+    {#if ready}<Current />{/if}
+    {#if form.error}<p class="error">No se pudo guardar: {form.error}</p>{/if}
+  </main>
+</div>
+
+<style>
+  :global(html), :global(body) { margin: 0; height: 100%; background: #15151f; color: #eee; font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; }
+  :global(h2) { margin: 0 0 8px; font-size: 20px; }
+  :global(input[type='text']), :global(input[type='number']), :global(select) {
+    background: #23233a; color: #fff; border: 1px solid #34345a; border-radius: 8px; padding: 6px 10px; font: inherit;
+  }
+  :global(input[type='number']) { width: 64px; }
+  :global(input[type='checkbox']) { width: 18px; height: 18px; accent-color: #9ec5ff; }
+  .layout { display: flex; height: 100vh; }
+  nav { width: 170px; background: #101018; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .brand { font-weight: 700; font-size: 18px; margin: 0 8px 16px; }
+  nav button { text-align: left; background: none; border: 0; color: #ccc; padding: 9px 12px; border-radius: 8px; font: inherit; cursor: pointer; }
+  nav button.active, nav button:hover { background: #23233a; color: #fff; }
+  main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+  .error { color: #ff8a7a; }
+</style>

@@ -6,6 +6,8 @@
   import { power } from '../lib/power';
   import { now, formatTime } from '../lib/clock';
   import { pages } from '../pages/registry';
+  import StartupCard from './StartupCard.svelte';
+  import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
 
   // Medidas base (escala 1.0) de la píldora.
@@ -41,7 +43,7 @@
 
   function openSettings(e: MouseEvent): void {
     e.preventDefault();
-    import('@tauri-apps/api/core').then(({ invoke }) => invoke('open_settings').catch(() => {}));
+    import('@tauri-apps/api/core').then(({ invoke }) => invoke('open_settings_cmd').catch(() => {}));
   }
 </script>
 
@@ -60,7 +62,11 @@
   >
     {#if open}
       <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em">
-        <page.component />
+        {#if shouldShowStartupCard($settings)}
+          <StartupCard />
+        {:else}
+          <page.component />
+        {/if}
         {#if allPages.length > 1}
           <div class="dots">
             {#each allPages as p, i (p.id)}
