@@ -30,6 +30,9 @@
   import { ocr, dismissOcr } from './ocrStore';
   import { chatRequest } from '../features/chat/store';
   import { initialSwipe, swipeStep, stepPage } from './swipe';
+  import { notchHidden } from './hideState';
+  import { mascotReacting } from '../mascot/visible';
+  import { hitArea } from './hitRect';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -78,6 +81,9 @@
   );
   const SHAPES = { minimal: MINIMAL, clock: CLOSED, music: MUSIC, lyric: LYRIC };
   let toast = $derived($toasts[$toasts.length - 1]);
+  let hidden = $derived(
+    notchHidden({ hideWhenIdle: $settings.hideWhenIdle, open, mode, toast: !!toast, ocr: !!$ocr, mascotReacting: $mascotReacting }),
+  );
   let shape = $derived(open ? OPEN : toast ? TOAST : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
   let card = $derived(notchCard({ update: !!$update, news: $showNews, typing: $typing, pageId: page?.id ?? '' }));
@@ -164,7 +170,21 @@
 </script>
 
 <div class="stage" class:floating={$settings.attach === 'floating'}>
+  {#if hidden}
+    <!-- Franja invisible en el borde de arriba: despliega el notch oculto. -->
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div
+      class="wake"
+      use:hitArea
+      style:width="{shape.w * scale}px"
+      onmouseenter={() => handle('enter')}
+      onmouseleave={() => handle('leave')}
+      onclick={() => handle('click')}
+      oncontextmenu={openSettings}
+    ></div>
+  {/if}
   <Pill
+    {hidden}
     width={shape.w * scale}
     height={shape.h * scale}
     radius={shape.r * scale}
@@ -234,7 +254,8 @@
 </div>
 
 <style>
-  .stage { display: flex; flex-direction: column; align-items: center; width: 100vw; }
+  .stage { position: relative; display: flex; flex-direction: column; align-items: center; width: 100vw; }
+  .wake { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 6px; z-index: 3; }
   .stage.floating :global(.pill) { border-radius: 999px !important; }
   .compact {
     height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;

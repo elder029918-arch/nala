@@ -3,11 +3,11 @@
   import { hitArea } from './hitRect';
 
   let {
-    width, height, radius, tint, glass, durationMs,
+    width, height, radius, tint, glass, durationMs, hidden = false,
     onenter, onleave, onclick, oncontextmenu, children,
   }: {
     width: number; height: number; radius: number; tint: string; glass: 'acrylic' | 'fallback';
-    durationMs: number; onenter: () => void; onleave: () => void; onclick: () => void;
+    durationMs: number; hidden?: boolean; onenter: () => void; onleave: () => void; onclick: () => void;
     oncontextmenu: (e: MouseEvent) => void; children: Snippet;
   } = $props();
 
@@ -21,7 +21,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div
   class="pill"
-  use:hitArea
+  class:hidden
+  use:hitArea={!hidden}
   style:width="{width}px"
   style:height="{height}px"
   style:border-radius="0 0 {radius}px {radius}px"
@@ -46,7 +47,9 @@
       width var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
       height var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
       border-radius var(--dur) ease,
-      background var(--dur) ease;
+      background var(--dur) ease,
+      opacity var(--dur) ease;
     cursor: default;
   }
+  .pill.hidden { opacity: 0; box-shadow: none; }
 </style>

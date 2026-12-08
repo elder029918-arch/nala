@@ -21,16 +21,25 @@ function report(): void {
 
 const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(report) : null;
 
-/** Acción de Svelte: `use:hitArea` añade el elemento al área clicable. */
-export function hitArea(el: Element) {
-  tracked.add(el);
-  observer?.observe(el);
-  report();
-  return {
-    destroy() {
+/** Acción de Svelte: `use:hitArea` añade el elemento al área clicable (`use:hitArea={false}` lo quita). */
+export function hitArea(el: Element, enabled = true) {
+  const set = (on: boolean) => {
+    if (on) {
+      tracked.add(el);
+      observer?.observe(el);
+    } else {
       tracked.delete(el);
       observer?.unobserve(el);
-      report();
+    }
+    report();
+  };
+  set(enabled);
+  return {
+    update(on: boolean = true) {
+      set(on);
+    },
+    destroy() {
+      set(false);
     },
   };
 }

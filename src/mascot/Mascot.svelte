@@ -4,6 +4,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { initial, step, type MascotEvent, type MascotState } from './machine';
+  import { mascotVisible, mascotReacting } from './visible';
   import { settings, SIZE_SCALE } from '../lib/settings';
   import type { PowerPayload } from '../lib/power';
   import { hitArea, refreshHitArea } from '../notch/hitRect';
@@ -52,8 +53,10 @@
 
   // Qué se ve: la reacción manda; si no hay, el fondo.
   let pose = $derived(st.reaction ?? st.background);
-  let visible = $derived($settings.mascot.enabled && !fullscreen && pose !== 'hidden');
-  let out = $derived(pose === 'peek' || pose === 'sleep' ? 'peek' : visible ? 'full' : 'hidden');
+  // Con el notch oculto la mascota solo aparece para reaccionar.
+  let visible = $derived($settings.mascot.enabled && !fullscreen && mascotVisible(st, $settings.hideWhenIdle));
+  let out = $derived(!visible ? 'hidden' : pose === 'peek' || pose === 'sleep' ? 'peek' : 'full');
+  $effect(() => mascotReacting.set(visible && st.reaction !== null));
   let eyes = $derived(
     pose === 'sleep' ? 'closed'
     : pose === 'charge' || pose === 'full' || pose === 'greet' || pose === 'wave' ? 'happy'
