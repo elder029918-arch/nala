@@ -33,6 +33,9 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Fase 3:** Pomodoro con rondas y descansos, tareas con hora de inicio y fin (se escriben desde el
   notch), agua con meta diaria, botella y avisos repartidos en el día, calendario iCal (vista de mes
   y semana, eventos de hoy), recordatorios con sonido opcional y anillo de batería, agua o tareas.
+- **Fase 4:** estantería (arrastra archivos al notch, sácalos arrastrando, ábrelos o cópialos),
+  historial de portapapeles de texto (50 elementos; ignora gestores de contraseñas) y OCR sin
+  conexión con `Ctrl + Alt + T` (eliges un área y su texto se copia).
 
 ## Instalar
 
@@ -42,8 +45,10 @@ desde la tarjeta inicial o en Ajustes → General (clic derecho en el notch o ic
 
 ## Datos
 
-Nala guarda sus ajustes y datos en `%APPDATA%\Nala\` (tareas, agua, Pomodoro y calendario en
-`data\`, letras descargadas en `lyrics\`). No envía telemetría. Solo usa la red para
+Nala guarda sus ajustes y datos en `%APPDATA%\Nala\` (tareas, agua, Pomodoro y estantería en
+`data\`, letras descargadas en `lyrics\`). El historial del portapapeles vive solo en memoria salvo
+que actives "Recordar tras reiniciar" (entonces se guarda en `data\clipboard.json`). El OCR funciona
+sin conexión. No envía telemetría. Solo usa la red para
 [LRCLIB](https://lrclib.net) (letras, con título, artista, disco y duración de la canción) y para
 descargar el enlace iCal que pegues en Ajustes → Calendario (cada 15 minutos; el enlace no se
 guarda en ningún log).
