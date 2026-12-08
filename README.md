@@ -36,6 +36,18 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Fase 4:** estantería (arrastra archivos al notch, sácalos arrastrando, ábrelos o cópialos),
   historial de portapapeles de texto (50 elementos; ignora gestores de contraseñas) y OCR sin
   conexión con `Ctrl + Alt + T` (eliges un área y su texto se copia).
+- **Fase 5:** "Pregúntale a Nala" con `Ctrl + Alt + Space`: chat en el notch con respuestas a trozos,
+  matemática sin conexión (`12 × 7 =`), divisas con la tasa del día (`100 usd a mxn =`) y
+  traducción lado a lado con Tab. Desde el OCR se puede preguntar o traducir el texto.
+
+## Conectar Groq (tu parte)
+
+Todo lo que rodea a la API está hecho: clave cifrada con DPAPI, modelo en Ajustes, errores claros y
+streaming en el notch. Falta la petición HTTP: abre
+[`src-tauri/src/ai/groq.rs`](src-tauri/src/ai/groq.rs) y completa los dos `TODO(Elder)` (`stream` y
+`validate_key`); el comentario trae el formato de la petición y de las líneas SSE, y
+`ai/sse.rs::parse_line` ya las interpreta. Mientras tanto, elige el proveedor "Prueba (sin red)" en
+Ajustes → Pregúntale a Nala para probar el chat de punta a punta.
 
 ## Instalar
 
@@ -51,7 +63,10 @@ que actives "Recordar tras reiniciar" (entonces se guarda en `data\clipboard.jso
 sin conexión. No envía telemetría. Solo usa la red para
 [LRCLIB](https://lrclib.net) (letras, con título, artista, disco y duración de la canción) y para
 descargar el enlace iCal que pegues en Ajustes → Calendario (cada 15 minutos; el enlace no se
-guarda en ningún log).
+guarda en ningún log), para las tasas de cambio ([Frankfurter](https://frankfurter.dev) y, de
+respaldo, [open.er-api.com](https://open.er-api.com); como mucho cada 12 h por moneda, guardadas en
+`data\rates.json`) y para Groq, solo cuando completes `groq.rs` y guardes tu clave (cifrada en
+`groq.key`).
 
 ## Limitaciones conocidas
 
