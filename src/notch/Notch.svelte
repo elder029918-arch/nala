@@ -23,6 +23,9 @@
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { dropPaths } from '../features/shelf/store';
   import OcrCard from './OcrCard.svelte';
+  import UpdateCard from './UpdateCard.svelte';
+  import NewsCard from './NewsCard.svelte';
+  import { update, showNews } from '../features/updates/store';
   import { ocr, dismissOcr } from './ocrStore';
   import { chatRequest } from '../features/chat/store';
 
@@ -163,6 +166,10 @@
           <OcrCard />
         {:else if shouldShowStartupCard($settings)}
           <StartupCard />
+        {:else if $update && !$typing}
+          <UpdateCard />
+        {:else if $showNews && !$typing}
+          <NewsCard />
         {:else}
           {#if page}<page.component />{/if}
         {/if}

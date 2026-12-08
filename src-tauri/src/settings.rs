@@ -156,6 +156,20 @@ impl Default for PrayerSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct NotificationSettings {
+    pub enabled: bool,
+    /// Apagado: solo se muestra quién la envió (privacidad).
+    pub preview: bool,
+}
+
+impl Default for NotificationSettings {
+    fn default() -> Self {
+        Self { enabled: true, preview: true }
+    }
+}
+
 pub const WIDGET_KINDS: [&str; 10] = ["battery", "water", "tasks", "week", "prayer", "focus", "clocks", "moon", "countdown", "sky"];
 pub const COUNTDOWN_TARGETS: [&str; 6] = ["newYear", "christmas", "ramadan", "eidFitr", "eidAdha", "custom"];
 
@@ -380,6 +394,9 @@ pub struct Settings {
     pub weather: WeatherSettings,
     pub prayer: PrayerSettings,
     pub widgets: WidgetSettings,
+    /// Última versión cuyas novedades se vieron (vacía = primera instalación).
+    pub last_seen_version: String,
+    pub notifications: NotificationSettings,
 }
 
 impl Default for Settings {
@@ -418,6 +435,8 @@ impl Default for Settings {
             weather: WeatherSettings::default(),
             prayer: PrayerSettings::default(),
             widgets: WidgetSettings::default(),
+            last_seen_version: String::new(),
+            notifications: NotificationSettings::default(),
         }
     }
 }
@@ -795,5 +814,17 @@ mod tests {
         assert!(get("weather").enabled && get("widgets").enabled && get("chat").enabled);
         assert!(!get("prayer").enabled);
         assert_eq!(s.pages.len(), 11);
+    }
+
+    #[test]
+    fn phase7_defaults_and_old_files() {
+        let s = Settings::default();
+        assert_eq!(s.last_seen_version, "");
+        assert_eq!(s.notifications, NotificationSettings { enabled: true, preview: true });
+        let d = tempdir().unwrap();
+        fs::write(d.path().join("settings.json"), r#"{"lastSeenVersion":"0.6.0"}"#).unwrap();
+        let l = load_from(d.path());
+        assert_eq!(l.last_seen_version, "0.6.0");
+        assert!(l.notifications.enabled && l.notifications.preview);
     }
 }

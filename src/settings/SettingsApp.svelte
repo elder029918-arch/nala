@@ -16,6 +16,7 @@
   import WeatherSection from './sections/WeatherSection.svelte';
   import PrayerSection from './sections/PrayerSection.svelte';
   import WidgetsSection from './sections/WidgetsSection.svelte';
+  import AboutSection from './sections/AboutSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -34,6 +35,7 @@
     { id: 'ai', label: 'Pregúntale a Nala', component: AiSection },
     { id: 'hud', label: 'HUD y avisos', component: HudSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
+    { id: 'about', label: 'Acerca de', component: AboutSection },
   ];
   const fromHash = () => location.hash.slice(1);
   let active = $state(sections.some((s) => s.id === fromHash()) ? fromHash() : 'general');

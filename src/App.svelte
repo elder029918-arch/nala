@@ -13,6 +13,7 @@
   import { initOcrStore } from './notch/ocrStore';
   import { initChatStore } from './features/chat/store';
   import { initWeatherStore } from './features/weather/store';
+  import { initUpdates, initNews } from './features/updates/store';
   import { startReminderLoop } from './features/reminderLoop';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -25,6 +26,7 @@
     initSettingsStore().catch(() => {}).finally(() => {
       initLyrics();
       clearShelfIfWanted();
+      initNews().catch(() => {});
     });
     initPowerStore().catch(() => {});
     initMediaStore().catch(() => {});
@@ -34,6 +36,7 @@
     initOcrStore().catch(() => {});
     initChatStore().catch(() => {});
     initWeatherStore();
+    initUpdates().catch(() => {});
     startReminderLoop();
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));

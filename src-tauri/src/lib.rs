@@ -14,6 +14,7 @@ mod presence;
 mod settings;
 mod store;
 mod tray;
+mod updates;
 mod weather;
 mod windows_mgr;
 
@@ -32,6 +33,7 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(settings::SettingsState(Mutex::new(loaded)))
         .manage(notch::NotchState::default())
         .manage(battery::PowerState::default())
@@ -77,7 +79,10 @@ pub fn run() {
             fx::fx_rates,
             weather::weather_search,
             weather::weather_get,
-            location::locate_me
+            location::locate_me,
+            updates::updates_status,
+            updates::updates_check,
+            updates::updates_install
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());

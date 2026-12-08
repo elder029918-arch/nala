@@ -151,6 +151,9 @@ export interface Settings {
   weather: { unit: 'c' | 'f' };
   prayer: PrayerSettings;
   widgets: WidgetSettings;
+  /** Última versión cuyas novedades se vieron (vacía = primera instalación). */
+  lastSeenVersion: string;
+  notifications: { enabled: boolean; preview: boolean };
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -220,6 +223,8 @@ export const defaultSettings: Settings = {
     clocks: ['America/New_York', 'Europe/Madrid'],
     countdown: { target: 'newYear', date: '', label: '' },
   },
+  lastSeenVersion: '',
+  notifications: { enabled: true, preview: true },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

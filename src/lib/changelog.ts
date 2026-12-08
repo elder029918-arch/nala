@@ -1,0 +1,14 @@
+// Novedades de cada versión (se muestran una vez tras actualizar).
+export const CHANGELOG: Record<string, string[]> = {
+  '0.1.0': ['El notch de Nala arriba de la pantalla', 'La mascota se asoma, se duerme y te saluda', 'Ajustes, arranque con Windows e instalador'],
+  '0.2.0': ['Música con carátula y controles', 'Letras sincronizadas y píldora de letra en vivo', 'Indicadores de volumen, brillo y avisos de batería'],
+  '0.3.0': ['Pomodoro con foco de hoy', 'Tareas con recordatorios', 'Agua con metas y avisos', 'Calendario con tu enlace iCal'],
+  '0.4.0': ['Estantería: arrastra archivos al notch', 'Historial del portapapeles', 'OCR con Ctrl + Alt + T'],
+  '0.5.0': ['Pregúntale a Nala con Ctrl + Alt + Space', 'Matemática y divisas en el chat', 'Traducción con Tab'],
+  '0.6.0': ['Clima de tu ciudad', 'Horas de oración calculadas en tu PC', 'Página de widgets: reloj mundial, luna, cuenta atrás y más'],
+  '0.7.0': ['Notificaciones de Windows en el notch', 'Página "Hoy" con el resumen de tu semana', 'Nala se actualiza sola desde GitHub', 'Novedades y "Acerca de" en Ajustes'],
+};
+
+export function newsFor(version: string): string[] {
+  return CHANGELOG[version] ?? [];
+}

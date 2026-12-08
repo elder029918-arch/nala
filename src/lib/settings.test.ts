@@ -19,3 +19,8 @@ it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widge
   expect(defaultSettings.widgets.clocks).toEqual(['America/New_York', 'Europe/Madrid']);
   expect(defaultSettings.widgets.countdown).toEqual({ target: 'newYear', date: '', label: '' });
 });
+
+it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa', () => {
+  expect(defaultSettings.lastSeenVersion).toBe('');
+  expect(defaultSettings.notifications).toEqual({ enabled: true, preview: true });
+});

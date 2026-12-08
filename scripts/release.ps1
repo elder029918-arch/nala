@@ -11,7 +11,17 @@ function Invoke-Step([string]$name, [scriptblock]$cmd) {
 
 Invoke-Step 'Tests del frontend' { npm test }
 Invoke-Step 'Tests de Rust' { cargo test --manifest-path src-tauri/Cargo.toml }
-Invoke-Step 'Build de Tauri' { npm run tauri build }
+# Actualizaciones firmadas: hace falta la clave privada (TAURI_SIGNING_PRIVATE_KEY, su ruta o su
+# contenido, y TAURI_SIGNING_PRIVATE_KEY_PASSWORD) y la pública en src-tauri/updater.pub.
+$signed = (Test-Path 'src-tauri/updater.pub') -and [bool]$env:TAURI_SIGNING_PRIVATE_KEY
+if ($signed) {
+  $env:NALA_UPDATER_PUBKEY = (Get-Content -Raw 'src-tauri/updater.pub').Trim()
+  Invoke-Step 'Build de Tauri (firmado)' { npm run tauri build -- --config src-tauri/tauri.updater.json }
+} else {
+  Write-Warning 'Actualizaciones sin firmar: ver README (clave del updater). Se compila igual.'
+  $env:NALA_UPDATER_PUBKEY = ''
+  Invoke-Step 'Build de Tauri' { npm run tauri build }
+}
 
 $setup = Get-ChildItem 'src-tauri/target/release/bundle/nsis/Nala_*_x64-setup.exe' |
   Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -19,5 +29,22 @@ if (-not $setup) { Write-Error 'No se encontró el instalador NSIS'; exit 1 }
 
 New-Item -ItemType Directory -Force release | Out-Null
 Copy-Item -LiteralPath $setup.FullName -Destination 'release/NalaSetup.exe' -Force
+if ($signed) {
+  $sig = Get-Content -Raw "$($setup.FullName).sig"
+  $version = (Get-Content -Raw 'package.json' | ConvertFrom-Json).version
+  $manifest = [ordered]@{
+    version   = $version
+    notes     = "Nala $version"
+    pub_date  = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    platforms = [ordered]@{
+      'windows-x86_64' = [ordered]@{
+        signature = $sig.Trim()
+        url       = "https://github.com/elder029918-arch/nala/releases/download/v$version/NalaSetup.exe"
+      }
+    }
+  }
+  $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 'release/latest.json'
+  Write-Host "==> release/latest.json listo (sube NalaSetup.exe y latest.json a la release v$version)"
+}
 $mb = [math]::Round((Get-Item 'release/NalaSetup.exe').Length / 1MB, 1)
 Write-Host "==> Listo: release/NalaSetup.exe ($mb MB)"
