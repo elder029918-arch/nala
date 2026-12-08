@@ -14,12 +14,11 @@ const MAX_TOASTS = 3;
 export const HUD_MS = 1500;
 export const ALERT_MS = 3000;
 
-/** Añade un aviso: el mismo tipo se reemplaza en su sitio; se descarta a pantalla completa o si está desactivado. */
+/** Añade un aviso al final (el que se ve): el mismo tipo reemplaza al anterior en vez de apilarse;
+ *  se descarta a pantalla completa o si está desactivado. */
 export function push(queue: Toast[], t: Toast, ctx: { fullscreen: boolean; enabled: boolean }): Toast[] {
   if (ctx.fullscreen || !ctx.enabled) return queue;
-  const i = queue.findIndex((q) => q.kind === t.kind);
-  if (i >= 0) return queue.map((q, j) => (j === i ? t : q));
-  return [...queue, t].slice(-MAX_TOASTS);
+  return [...queue.filter((q) => q.kind !== t.kind), t].slice(-MAX_TOASTS);
 }
 
 /** Quita los avisos vencidos. */

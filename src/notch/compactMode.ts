@@ -10,7 +10,8 @@ export function compactMode(s: {
   hasLyricLine: boolean;
   musicEnabled: boolean;
 }): CompactMode {
-  if (!s.media || !s.musicEnabled) return s.minimalNotch ? 'minimal' : 'clock';
-  if (s.media.playing && s.lyricsPill && s.hasLyricLine) return 'lyric';
+  // En pausa cuenta como "no suena nada": la página de música sigue mostrando la canción.
+  if (!s.media || !s.media.playing || !s.musicEnabled) return s.minimalNotch ? 'minimal' : 'clock';
+  if (s.lyricsPill && s.hasLyricLine) return 'lyric';
   return 'music';
 }

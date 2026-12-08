@@ -14,10 +14,10 @@
   let glassMode = $state<GlassMode>('fallback');
 
   onMount(() => {
-    initSettingsStore().catch(() => {});
+    // Las letras esperan a los ajustes reales: con los de por defecto se pediría una letra no deseada.
+    initSettingsStore().catch(() => {}).finally(initLyrics);
     initPowerStore().catch(() => {});
     initMediaStore().catch(() => {});
-    initLyrics();
     initToasts().catch(() => {});
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
