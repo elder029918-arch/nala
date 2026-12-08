@@ -1,6 +1,7 @@
 //! Ventana del notch: colocación, clics que atraviesan y pantalla completa.
 
 pub mod drop;
+pub mod droptarget;
 pub mod fullscreen;
 pub mod glass;
 pub mod geometry;
@@ -65,7 +66,7 @@ pub fn show_requested(app: &AppHandle) {
     }
 }
 
-fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
+pub(crate) fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
     app.get_webview_window(NOTCH_LABEL)
 }
 
@@ -244,6 +245,10 @@ fn spawn_fullscreen_thread(app: AppHandle) {
             thread::sleep(Duration::from_secs(1));
             tick += 1;
             let state = app.state::<NotchState>();
+            // WebView2 crea ventanas hijas cuando quiere: el destino de arrastre se aplica a las nuevas.
+            if tick % 2 == 0 {
+                droptarget::install(&app);
+            }
             if tick % 5 == 0 {
                 refresh_glass(&app);
             }

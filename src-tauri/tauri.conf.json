@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "notch",
+        "dragDropEnabled": false,
         "title": "Nala",
         "url": "index.html",
         "width": 880,

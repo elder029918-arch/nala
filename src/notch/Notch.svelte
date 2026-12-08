@@ -20,7 +20,7 @@
   import '../pages/index';
   import { onMount, untrack } from 'svelte';
   import { get } from 'svelte/store';
-  import { getCurrentWebview } from '@tauri-apps/api/webview';
+  import { listen } from '@tauri-apps/api/event';
   import { dropPaths } from '../features/shelf/store';
   import OcrCard from './OcrCard.svelte';
   import UpdateCard from './UpdateCard.svelte';
@@ -115,23 +115,25 @@
 
   // Arrastrar archivos encima del notch lo abre en la Estantería; soltarlos los guarda.
   onMount(() => {
-    const un = getCurrentWebview().onDragDropEvent((e) => {
-      const p = e.payload;
-      if (p.type === 'enter') {
+    // Destino nativo de Rust (notch/droptarget.rs): WebView2 no acepta archivos en esta ventana.
+    const uns = [
+      listen('nala://drop-enter', () => {
         dragging = true;
         clearTimeout(timer);
         open = true;
         const i = allPages.findIndex((x) => x.id === 'shelf');
         if (i >= 0) pageIndex = i;
-      } else if (p.type === 'drop') {
+      }),
+      listen<string[]>('nala://drop', (e) => {
         dragging = false;
-        dropPaths(p.paths);
-      } else if (p.type === 'leave') {
+        dropPaths(e.payload);
+      }),
+      listen('nala://drop-leave', () => {
         dragging = false;
-      }
-    });
+      }),
+    ];
     return () => {
-      un.then((f) => f());
+      uns.forEach((u) => u.then((f) => f()));
     };
   });
 
