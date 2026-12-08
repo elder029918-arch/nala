@@ -1,10 +1,10 @@
 <script lang="ts">
   // Anillo de estado junto al reloj. `value` de 0 a 100, o null para vacío.
-  let { value = null, charging = false, size = 18 }: { value?: number | null; charging?: boolean; size?: number } = $props();
+  let { value = null, charging = false, size = 18, fixed = null }: { value?: number | null; charging?: boolean; size?: number; fixed?: string | null } = $props();
   const r = 7;
   const c = 2 * Math.PI * r;
   let dash = $derived(value == null ? 0 : (Math.max(0, Math.min(100, value)) / 100) * c);
-  let color = $derived(charging ? '#7CE38B' : value != null && value < 20 ? '#FF8A7A' : '#FFFFFF');
+  let color = $derived(fixed ? fixed : charging ? '#7CE38B' : value != null && value < 20 ? '#FF8A7A' : '#FFFFFF');
 </script>
 
 <svg width={size} height={size} viewBox="0 0 18 18" aria-hidden="true">

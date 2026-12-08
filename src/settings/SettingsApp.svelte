@@ -6,6 +6,10 @@
   import PagesSection from './sections/PagesSection.svelte';
   import MusicSection from './sections/MusicSection.svelte';
   import HudSection from './sections/HudSection.svelte';
+  import PomodoroSection from './sections/PomodoroSection.svelte';
+  import TodoSection from './sections/TodoSection.svelte';
+  import WaterSection from './sections/WaterSection.svelte';
+  import CalendarSection from './sections/CalendarSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -13,6 +17,10 @@
     { id: 'notch', label: 'Notch', component: NotchSection },
     { id: 'pages', label: 'Páginas', component: PagesSection },
     { id: 'music', label: 'Música y letras', component: MusicSection },
+    { id: 'pomodoro', label: 'Pomodoro', component: PomodoroSection },
+    { id: 'todo', label: 'Tareas', component: TodoSection },
+    { id: 'water', label: 'Agua', component: WaterSection },
+    { id: 'calendar', label: 'Calendario', component: CalendarSection },
     { id: 'hud', label: 'HUD y avisos', component: HudSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
   ];

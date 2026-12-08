@@ -1,6 +1,7 @@
 <script lang="ts">
   import Pill from './Pill.svelte';
   import StatusRing from './StatusRing.svelte';
+  import { ring } from './ringStore';
   import { nextOpen, OPEN_DELAY_MS, CLOSE_DELAY_MS, type OpenEvent } from './openState';
   import { settings, SIZE_SCALE } from '../lib/settings';
   import { power } from '../lib/power';
@@ -134,8 +135,8 @@
             <span class="eq" class:paused={!$media.playing}><i></i><i></i><i></i></span>
           {/if}
           {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
-          {#if $settings.ring === 'battery' && $power.hasBattery && mode !== 'minimal'}
-            <StatusRing value={$power.percent} charging={$power.ac === true} size={14 * scale} />
+          {#if $ring && mode !== 'minimal'}
+            <StatusRing value={$ring.value} charging={$ring.charging} fixed={$ring.color} size={14 * scale} />
           {/if}
         {/if}
       </div>

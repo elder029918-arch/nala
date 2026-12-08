@@ -88,6 +88,8 @@
 <Row label="Anillo junto al reloj">
   <select bind:value={form.s.ring} onchange={save}>
     <option value="battery">Batería</option>
+    <option value="water">Agua de hoy</option>
+    <option value="tasks">Tareas de hoy</option>
     <option value="none">Ninguno</option>
   </select>
 </Row>

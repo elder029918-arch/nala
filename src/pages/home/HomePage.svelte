@@ -1,17 +1,16 @@
 <script lang="ts">
   import { now, formatTime, formatDate } from '../../lib/clock';
-  import { settings } from '../../lib/settings';
-  import { power } from '../../lib/power';
+  import { ring } from '../../notch/ringStore';
   import StatusRing from '../../notch/StatusRing.svelte';
 </script>
 
 <section class="home">
   <div class="time">{formatTime($now)}</div>
   <div class="date">{formatDate($now)}</div>
-  {#if $settings.ring === 'battery' && $power.hasBattery}
+  {#if $ring}
     <div class="battery">
-      <StatusRing value={$power.percent} charging={$power.ac === true} size={22} />
-      <span>{$power.percent ?? '–'} %</span>
+      <StatusRing value={$ring.value} charging={$ring.charging} fixed={$ring.color} size={22} />
+      <span>{$ring.value ?? '–'} %</span>
     </div>
   {/if}
 </section>

@@ -8,6 +8,7 @@
   import { initLyrics } from './lib/lyrics';
   import { initToasts } from './notch/toastStore';
   import { initCalendarStore } from './features/calendar/store';
+  import { startReminderLoop } from './features/reminderLoop';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
 
@@ -21,6 +22,7 @@
     initMediaStore().catch(() => {});
     initToasts().catch(() => {});
     initCalendarStore().catch(() => {});
+    startReminderLoop();
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
   });

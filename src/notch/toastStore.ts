@@ -13,6 +13,10 @@ function add(m: Mapped | null): void {
   if (!m) return;
   const enabled = get(settings).hud[m.setting];
   toasts.update((q) => push(q, m.toast, { fullscreen, enabled }));
+  ensureTimer();
+}
+
+function ensureTimer(): void {
   if (!timer) {
     timer = setInterval(() => {
       const q = expire(get(toasts), Date.now());
@@ -23,6 +27,12 @@ function add(m: Mapped | null): void {
       }
     }, 200);
   }
+}
+
+/** Recordatorios (Pomodoro, tareas, agua, eventos): 6 s, uno por id. */
+export function pushReminder(r: { id: string; icon: string; text: string }): void {
+  toasts.update((q) => push(q, { kind: r.id, icon: r.icon, text: r.text, until: Date.now() + 6000 }, { fullscreen, enabled: true }));
+  ensureTimer();
 }
 
 /** Empieza a escuchar. Llamar una vez en la ventana del notch. */

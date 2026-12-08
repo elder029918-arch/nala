@@ -61,6 +61,13 @@ export const es = {
   calAllDay: 'Todo el día',
   calNoEvents: 'Sin eventos',
   calToday: 'Eventos de hoy',
+  remTodoStart: 'Empieza: {text}',
+  remTodoEnd: 'Quedan {n} min: {text}',
+  remEvent: '{title} en {n} min',
+  remEventNow: '{title} ahora',
+  remWater: 'Hora de beber agua',
+  remFocusDone: '¡Foco terminado! Toca descansar',
+  remBreakDone: 'Descanso terminado',
 } as const;
 
 export type TextKey = keyof typeof es;
