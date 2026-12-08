@@ -165,6 +165,11 @@ fn hit_physical(state: &NotchState) -> Option<Rect> {
     })
 }
 
+/// Posición del cursor en píxeles físicos (la usa el OCR para elegir monitor).
+pub fn cursor_physical() -> (i32, i32) {
+    cursor_pos()
+}
+
 /// Prepara la ventana y arranca los hilos de cursor y pantalla completa.
 pub fn setup(app: &AppHandle) {
     if let Some(win) = notch_window(app) {

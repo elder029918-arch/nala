@@ -2,6 +2,6 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permisos de las ventanas de Nala",
-  "windows": ["notch", "settings"],
+  "windows": ["notch", "settings", "ocr"],
   "permissions": ["core:default"]
 }

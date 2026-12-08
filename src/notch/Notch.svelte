@@ -21,6 +21,8 @@
   import { onMount } from 'svelte';
   import { getCurrentWebview } from '@tauri-apps/api/webview';
   import { dropPaths } from '../features/shelf/store';
+  import OcrCard from './OcrCard.svelte';
+  import { ocr, dismissOcr } from './ocrStore';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -61,6 +63,17 @@
   let hovered = false;
   let dragging = $state(false);
 
+  // Un resultado de OCR abre el notch con su tarjeta; al cerrarse el notch, la tarjeta se va.
+  $effect(() => {
+    if ($ocr) {
+      clearTimeout(timer);
+      open = true;
+    }
+  });
+  $effect(() => {
+    if (!open) dismissOcr();
+  });
+
   // Arrastrar archivos encima del notch lo abre en la Estantería; soltarlos los guarda.
   onMount(() => {
     const un = getCurrentWebview().onDragDropEvent((e) => {
@@ -85,7 +98,7 @@
 
   // Al terminar de escribir con el ratón fuera, el notch se cierra como de costumbre.
   $effect(() => {
-    if (!$typing && !dragging && open && !hovered && $settings.openOn === 'hover') {
+    if (!$typing && !dragging && !$ocr && open && !hovered && $settings.openOn === 'hover') {
       clearTimeout(timer);
       timer = setTimeout(() => (open = false), CLOSE_DELAY_MS);
     }
@@ -127,7 +140,9 @@
     {#if open}
       <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em">
         {#if toast}<ToastPill {toast} strip />{/if}
-        {#if shouldShowStartupCard($settings)}
+        {#if $ocr}
+          <OcrCard />
+        {:else if shouldShowStartupCard($settings)}
           <StartupCard />
         {:else}
           {#if page}<page.component />{/if}

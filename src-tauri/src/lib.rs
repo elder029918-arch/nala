@@ -6,6 +6,7 @@ mod hud;
 mod lyrics;
 mod media;
 mod notch;
+mod ocr;
 mod presence;
 mod settings;
 mod store;
@@ -26,6 +27,7 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--autostart"]),
         ))
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(settings::SettingsState(Mutex::new(loaded)))
         .manage(notch::NotchState::default())
         .manage(battery::PowerState::default())
@@ -57,7 +59,10 @@ pub fn run() {
             clipboard::path_info,
             clipboard::shelf_open,
             clipboard::shelf_copy,
-            clipboard::shelf_drag_out
+            clipboard::shelf_drag_out,
+            ocr::ocr_start,
+            ocr::ocr_finish,
+            ocr::ocr_languages
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -68,6 +73,7 @@ pub fn run() {
             media::spawn(app.handle().clone());
             hud::spawn(app.handle().clone());
             clipboard::spawn(app.handle().clone());
+            ocr::register_shortcut(app.handle());
             calendar::spawn(app.handle().clone());
             Ok(())
         })

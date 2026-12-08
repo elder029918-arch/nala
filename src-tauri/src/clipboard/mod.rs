@@ -1,7 +1,7 @@
 //! Historial de portapapeles y acciones de la estantería.
 pub mod history;
 #[cfg(windows)]
-mod win;
+pub mod win;
 
 use std::sync::Mutex;
 use std::time::Duration;

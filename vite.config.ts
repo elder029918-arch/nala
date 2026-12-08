@@ -21,6 +21,7 @@ export default defineConfig({
       input: {
         notch: resolve(__dirname, "index.html"),
         settings: resolve(__dirname, "settings.html"),
+        ocr: resolve(__dirname, "ocr.html"),
       },
     },
   },

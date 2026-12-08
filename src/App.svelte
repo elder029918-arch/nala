@@ -10,6 +10,7 @@
   import { initCalendarStore } from './features/calendar/store';
   import { clearShelfIfWanted } from './features/shelf/store';
   import { initClipboardStore } from './features/clipboard/store';
+  import { initOcrStore } from './notch/ocrStore';
   import { startReminderLoop } from './features/reminderLoop';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -28,6 +29,7 @@
     initToasts().catch(() => {});
     initCalendarStore().catch(() => {});
     initClipboardStore().catch(() => {});
+    initOcrStore().catch(() => {});
     startReminderLoop();
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
