@@ -46,6 +46,7 @@ pub fn run() {
         .manage(ai::AiState::default())
         .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
+            assistant::actions::assistant_run,
             settings::get_settings,
             settings::set_settings,
             notch::set_hit_rect,

@@ -99,6 +99,8 @@ pub fn control(action: &str) -> Result<()> {
     let Some(s) = current(&mgr) else { return Ok(()) };
     let op = match action {
         "playPause" => s.TryTogglePlayPauseAsync()?,
+        "play" => s.TryPlayAsync()?,
+        "pause" => s.TryPauseAsync()?,
         "next" => s.TrySkipNextAsync()?,
         "previous" => s.TrySkipPreviousAsync()?,
         _ => return Ok(()),

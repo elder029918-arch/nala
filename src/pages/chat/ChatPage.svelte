@@ -26,6 +26,10 @@
     if (req.mode === 'translate') {
       mode = 'translate';
       translate(req.text, 'es', true);
+    } else if (req.mode === 'say') {
+      // Voz o móvil: la pregunta se envía tal cual, sin tocar lo que estuvieras escribiendo.
+      mode = 'chat';
+      send(req.text);
     } else {
       mode = 'chat';
       if (req.mode === 'ask') text = `Sobre este texto: «${req.text}» `;

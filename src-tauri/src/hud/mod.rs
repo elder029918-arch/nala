@@ -16,6 +16,14 @@ fn emit<T: serde::Serialize + Clone + std::fmt::Debug>(app: &AppHandle, event: &
 }
 
 /// Arranca los hilos de HUD (250 ms), brillo (1 s) y red (3 s).
+/// Volumen del sistema para el asistente.
+pub fn set_volume(action: &crate::assistant::intent::VolumeAction) {
+    #[cfg(windows)]
+    win::set_volume(action.clone());
+    #[cfg(not(windows))]
+    let _ = action;
+}
+
 pub fn spawn(app: AppHandle) {
     #[cfg(windows)]
     {

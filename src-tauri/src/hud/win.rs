@@ -126,3 +126,29 @@ pub fn net_sample() -> NetSample {
     };
     NetSample { internet, wifi }
 }
+
+/// Cambia el volumen del sistema (lo usa el asistente). Hilo propio con COM inicializado.
+pub fn set_volume(action: crate::assistant::intent::VolumeAction) {
+    use crate::assistant::intent::VolumeAction;
+    use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+    std::thread::spawn(move || unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let Ok(en) = CoCreateInstance::<_, IMMDeviceEnumerator>(&MMDeviceEnumerator, None, CLSCTX_ALL) else { return };
+        let Ok(dev) = en.GetDefaultAudioEndpoint(eRender, eConsole) else { return };
+        let Ok(v) = dev.Activate::<IAudioEndpointVolume>(CLSCTX_ALL, None) else { return };
+        let cur = v.GetMasterVolumeLevelScalar().unwrap_or(0.5);
+        let set = |x: f32| {
+            let _ = v.SetMute(false, std::ptr::null());
+            let _ = v.SetMasterVolumeLevelScalar(x.clamp(0.0, 1.0), std::ptr::null());
+        };
+        match action {
+            VolumeAction::Up => set(cur + 0.1),
+            VolumeAction::Down => set(cur - 0.1),
+            VolumeAction::Set(n) => set(n as f32 / 100.0),
+            VolumeAction::Mute => {
+                let muted = v.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                let _ = v.SetMute(!muted, std::ptr::null());
+            }
+        }
+    });
+}

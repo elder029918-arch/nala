@@ -29,7 +29,7 @@ export const chat = writable<ChatState>({ messages: [], pendingId: null });
 export const translation = writable<Translation>({ source: '', to: 'en', result: '', error: null, pendingId: null, seq: 0 });
 export const aiStatus = writable<AiStatus | null>(null);
 /** Petición para abrir el chat desde fuera (atajo u OCR). `n` cambia en cada petición. */
-export const chatRequest = writable<{ n: number; mode: 'focus' | 'ask' | 'translate'; text: string } | null>(null);
+export const chatRequest = writable<{ n: number; mode: 'focus' | 'ask' | 'translate' | 'say'; text: string } | null>(null);
 
 let nextId = Date.now();
 /** Cada petición externa (atajo u OCR) se atiende una sola vez, aunque la página se vuelva a montar. */
@@ -39,7 +39,7 @@ export async function refreshAiStatus(): Promise<void> {
   aiStatus.set(await invoke<AiStatus>('ai_status').catch(() => null));
 }
 
-export function openChat(mode: 'focus' | 'ask' | 'translate', text = ''): void {
+export function openChat(mode: 'focus' | 'ask' | 'translate' | 'say', text = ''): void {
   chatRequest.set({ n: Date.now(), mode, text });
 }
 
@@ -95,6 +95,8 @@ export async function initChatStore(): Promise<void> {
     });
   });
   await listen('nala://chat-open', () => openChat('focus'));
+  // Voz y móvil: lo que no es una orden se pregunta en el chat.
+  await listen<string>('nala://chat-ask', (e) => openChat('say', e.payload));
   // Cambiar de proveedor en Ajustes cambia si el chat está listo.
   settings.subscribe(() => void refreshAiStatus());
 }
