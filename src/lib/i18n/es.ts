@@ -66,6 +66,8 @@ export const es = {
   remEvent: '{title} en {n} min',
   remEventNow: '{title} ahora',
   remWater: 'Hora de beber agua',
+  remPrayerNow: 'Es la hora de {name}',
+  remPrayerSoon: '{name} en 10 min',
   shelfFiles: 'Archivos',
   shelfClipboard: 'Portapapeles',
   shelfEmpty: 'Arrastra archivos aquí para tenerlos a mano',

@@ -30,3 +30,12 @@ test('move_entry_reorders', () => {
   expect(moveEntry(e, 2, 0).map((x) => x.id)).toEqual(['c', 'a', 'b']);
   expect(e.map((x) => x.id)).toEqual(['a', 'b', 'c']);
 });
+
+test('oración apagada por defecto no se muestra', async () => {
+  const { defaultSettings } = await import('../lib/settings');
+  const all = defaultSettings.pages.map((p) => pg(p.id));
+  const out = ids(orderedPages(all, defaultSettings.pages));
+  expect(out).not.toContain('prayer');
+  expect(out).toContain('weather');
+  expect(out).toContain('widgets');
+});

@@ -67,3 +67,7 @@ describe('horas de oración', () => {
     expect(nextPrayer(today.dhuhr - MIN, 40.4168, -3.7038, tz, 'mwl', 'shafi').name).toBe('dhuhr');
   });
 });
+
+it('una zona horaria mal escrita no rompe la hora', () => {
+  expect(formatInTz(Date.UTC(2024, 0, 1, 12), 'Madrid')).toBe('—');
+});

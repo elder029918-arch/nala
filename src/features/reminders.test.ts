@@ -1,4 +1,5 @@
 import { dueReminders, pomoReminder, gate } from './reminders';
+import { prayerTimes } from './prayer/times';
 import { defaultSettings } from '../lib/settings';
 import { add, type Todo } from './todo/model';
 import { initialWater } from './water/model';
@@ -88,4 +89,37 @@ test('gate_holds_reminders_during_fullscreen_and_delivers_after', () => {
   g = gate(false, g.queue, [b]);
   expect(g.show).toEqual([a, b]);
   expect(g.queue).toEqual([]);
+});
+
+describe('avisos de oración', () => {
+  const madrid = { name: 'Madrid', country: 'España', lat: 40.4168, lon: -3.7038, timezone: 'Europe/Madrid' };
+  const day = new Date(Date.UTC(2026, 5, 1, 12));
+  const t = prayerTimes(day, madrid.lat, madrid.lon, madrid.timezone, 'mwl', 'shafi');
+  const cfgWith = (remind: 'atTime' | 'tenBefore' | 'off', location: typeof madrid | null = madrid) => ({
+    ...defaultSettings,
+    water: { ...defaultSettings.water, enabled: false },
+    location,
+    prayer: { ...defaultSettings.prayer, remind },
+  });
+  const texts = (now: number, cfg: ReturnType<typeof cfgWith>, fired = new Set<string>()) =>
+    dueReminders(base(now, { cfg, fired })).map((r) => r.text);
+
+  it('avisa a la hora de Dhuhr una sola vez', () => {
+    const r = dueReminders(base(t.dhuhr, { cfg: cfgWith('atTime') }));
+    expect(r.map((x) => x.text)).toEqual(['Es la hora de Dhuhr']);
+    expect(r[0].id.startsWith('prayer:')).toBe(true);
+    expect(texts(t.dhuhr + MIN, cfgWith('atTime'), new Set(r.map((x) => x.id)))).toEqual([]);
+  });
+
+  it('con "10 min antes" avisa diez minutos antes y no a la hora', () => {
+    expect(texts(t.asr - 10 * MIN, cfgWith('tenBefore'))).toEqual(['Asr en 10 min']);
+    expect(texts(t.asr - 11 * MIN, cfgWith('tenBefore'))).toEqual([]);
+  });
+
+  it('no avisa si está apagado, sin ubicación, al amanecer ni vencido hace más de una hora', () => {
+    expect(texts(t.dhuhr, cfgWith('off'))).toEqual([]);
+    expect(texts(t.dhuhr, cfgWith('atTime', null))).toEqual([]);
+    expect(texts(t.sunrise, cfgWith('atTime'))).toEqual([]);
+    expect(texts(t.maghrib + 61 * MIN, cfgWith('atTime'))).toEqual([]);
+  });
 });

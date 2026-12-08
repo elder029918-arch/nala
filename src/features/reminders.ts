@@ -5,6 +5,7 @@ import type { Todo } from './todo/model';
 import type { CalEvent } from './calendar/model';
 import { dueSlot, type WaterState } from './water/model';
 import type { Phase } from './pomodoro/model';
+import { PRAYER_LABELS, prayerTimes, ymdInTz, type PrayerName } from './prayer/times';
 
 export interface Reminder {
   id: string;
@@ -57,6 +58,34 @@ export function dueReminders(input: {
   const slot = dueSlot(input.water, cfg.water, now);
   if (slot !== null && due(slot)) push({ id: `water:${slot}`, icon: '💧', text: t('remWater') });
 
+  for (const r of prayerReminders(cfg, now)) if (due(r.at)) push(r);
+
+  return out;
+}
+
+const PRAYERS: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+/** Avisos de oración de hoy y de ayer (por si Isha cae tras medianoche), con su instante. */
+export function prayerReminders(cfg: Settings, now: number): (Reminder & { at: number; atTime: boolean })[] {
+  const loc = cfg.location;
+  if (!loc || cfg.prayer.remind === 'off') return [];
+  const before = cfg.prayer.remind === 'tenBefore';
+  const out: (Reminder & { at: number; atTime: boolean })[] = [];
+  for (const dayMs of [now - 86_400_000, now]) {
+    const times = prayerTimes(new Date(dayMs), loc.lat, loc.lon, loc.timezone, cfg.prayer.method, cfg.prayer.asr);
+    const day = ymdInTz(dayMs, loc.timezone);
+    for (const name of PRAYERS) {
+      const at = times[name] - (before ? 10 * MIN : 0);
+      const label = PRAYER_LABELS[name];
+      out.push({
+        id: `prayer:${day}:${name}:${before ? 'pre' : 'at'}`,
+        icon: '🕌',
+        text: t(before ? 'remPrayerSoon' : 'remPrayerNow', { name: label }),
+        at,
+        atTime: !before,
+      });
+    }
+  }
   return out;
 }
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { listen } from '@tauri-apps/api/event';
   import General from './sections/General.svelte';
   import NotchSection from './sections/NotchSection.svelte';
   import MascotSection from './sections/MascotSection.svelte';
@@ -12,6 +13,9 @@
   import CalendarSection from './sections/CalendarSection.svelte';
   import ShelfSection from './sections/ShelfSection.svelte';
   import AiSection from './sections/AiSection.svelte';
+  import WeatherSection from './sections/WeatherSection.svelte';
+  import PrayerSection from './sections/PrayerSection.svelte';
+  import WidgetsSection from './sections/WidgetsSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -23,16 +27,23 @@
     { id: 'todo', label: 'Tareas', component: TodoSection },
     { id: 'water', label: 'Agua', component: WaterSection },
     { id: 'calendar', label: 'Calendario', component: CalendarSection },
+    { id: 'weather', label: 'Clima', component: WeatherSection },
+    { id: 'prayer', label: 'Oración', component: PrayerSection },
+    { id: 'widgets', label: 'Widgets', component: WidgetsSection },
     { id: 'shelf', label: 'Estantería y OCR', component: ShelfSection },
     { id: 'ai', label: 'Pregúntale a Nala', component: AiSection },
     { id: 'hud', label: 'HUD y avisos', component: HudSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
   ];
-  let active = $state('general');
+  const fromHash = () => location.hash.slice(1);
+  let active = $state(sections.some((s) => s.id === fromHash()) ? fromHash() : 'general');
   let Current = $derived(sections.find((s) => s.id === active)!.component);
   let ready = $state(false);
 
   onMount(async () => {
+    listen<string>('nala://settings-section', (e) => {
+      if (sections.some((s) => s.id === e.payload)) active = e.payload;
+    });
     await loadForm().catch(() => {});
     ready = true;
   });

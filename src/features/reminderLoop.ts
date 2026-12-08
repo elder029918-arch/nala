@@ -2,6 +2,7 @@
 import { get } from 'svelte/store';
 import { settings } from '../lib/settings';
 import { chime } from '../lib/sound';
+import { media, mediaControl } from '../lib/media';
 import { isFullscreen, pushReminder } from '../notch/toastStore';
 import { advancePomo } from './pomodoro/store';
 import { todos } from './todo/store';
@@ -27,7 +28,7 @@ export function startReminderLoop(): void {
     localStorage.setItem(FIRED_KEY, JSON.stringify([...fired]));
   };
   const kindOf = (r: Reminder): Parameters<typeof chime>[0] =>
-    r.id.startsWith('pomo') ? 'pomo' : r.id.startsWith('water') ? 'water' : r.id.startsWith('event') ? 'event' : 'todo';
+    r.id.startsWith('pomo') ? 'pomo' : r.id.startsWith('water') ? 'water' : r.id.startsWith('event') || r.id.startsWith('prayer') ? 'event' : 'todo';
   // Avisos retenidos mientras hay pantalla completa (sin sonido ni marca de avisado).
   let held: Reminder[] = [];
 
@@ -50,7 +51,14 @@ export function startReminderLoop(): void {
       fired.set(r.id, now);
       pushReminder(r);
     }
-    if (get(settings).reminderSounds) chime(kindOf(g.show[0])); // un solo tono por tick
+    const cfg = get(settings);
+    const isPrayer = (r: Reminder) => r.id.startsWith('prayer:');
+    // La oración tiene su propio interruptor de sonido.
+    const audible = g.show.filter((r) => !isPrayer(r) || cfg.prayer.sound);
+    if (cfg.reminderSounds && audible.length) chime(kindOf(audible[0])); // un solo tono por tick
+    if (cfg.prayer.pauseMusic && g.show.some((r) => isPrayer(r) && r.id.endsWith(':at')) && get(media)?.playing) {
+      mediaControl('playPause');
+    }
     save(now);
   }, 1000);
 }

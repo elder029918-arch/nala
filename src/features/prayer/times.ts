@@ -74,7 +74,11 @@ export function ymdInTz(ms: number, tz: string): string {
 
 /** `HH:mm` (24 h) de un instante en la zona horaria dada. */
 export function formatInTz(ms: number, tz: string): string {
-  return new Intl.DateTimeFormat('es-ES', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+  try {
+    return new Intl.DateTimeFormat('es-ES', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
+  } catch {
+    return '—'; // zona horaria mal escrita en ajustes
+  }
 }
 
 /** Horas (ms UTC) del día civil de `date` en `tz`. */
