@@ -1,4 +1,6 @@
 mod battery;
+mod lyrics;
+mod media;
 mod notch;
 mod presence;
 mod settings;
@@ -23,6 +25,8 @@ pub fn run() {
         .manage(notch::NotchState::default())
         .manage(battery::PowerState::default())
         .manage(presence::PresenceState::default())
+        .manage(media::MediaHolder::default())
+        .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::set_settings,
@@ -31,7 +35,10 @@ pub fn run() {
             notch::get_glass_mode,
             battery::get_power,
             presence::get_presence,
-            windows_mgr::open_settings_cmd
+            windows_mgr::open_settings_cmd,
+            media::get_media,
+            media::media_control,
+            lyrics::fetch_lyrics
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -39,6 +46,7 @@ pub fn run() {
             notch::setup(app.handle());
             presence::spawn(app.handle().clone());
             battery::spawn(app.handle().clone());
+            media::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
