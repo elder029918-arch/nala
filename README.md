@@ -30,6 +30,9 @@ npm run release        # tests + build + release/NalaSetup.exe
   anterior/pausa/siguiente), letras sincronizadas con píldora en vivo, páginas ordenables con
   iconos, HUD de volumen, brillo, Bloq Mayús e idioma del teclado, y avisos de batería, Wi‑Fi e
   internet y auriculares Bluetooth.
+- **Fase 3:** Pomodoro con rondas y descansos, tareas con hora de inicio y fin (se escriben desde el
+  notch), agua con meta diaria, botella y avisos repartidos en el día, calendario iCal (vista de mes
+  y semana, eventos de hoy), recordatorios con sonido opcional y anillo de batería, agua o tareas.
 
 ## Instalar
 
@@ -39,9 +42,11 @@ desde la tarjeta inicial o en Ajustes → General (clic derecho en el notch o ic
 
 ## Datos
 
-Nala guarda sus ajustes y datos en `%APPDATA%\Nala\` (las letras descargadas en
-`%APPDATA%\Nala\lyrics\`). No envía telemetría. La única red que usa es
-[LRCLIB](https://lrclib.net), para buscar letras con el título, artista, disco y duración de la canción.
+Nala guarda sus ajustes y datos en `%APPDATA%\Nala\` (tareas, agua, Pomodoro y calendario en
+`data\`, letras descargadas en `lyrics\`). No envía telemetría. Solo usa la red para
+[LRCLIB](https://lrclib.net) (letras, con título, artista, disco y duración de la canción) y para
+descargar el enlace iCal que pegues en Ajustes → Calendario (cada 15 minutos; el enlace no se
+guarda en ningún log).
 
 ## Limitaciones conocidas
 
