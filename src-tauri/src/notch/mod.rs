@@ -1,0 +1,205 @@
+//! Ventana del notch: colocación, clics que atraviesan y pantalla completa.
+
+pub mod fullscreen;
+pub mod geometry;
+#[cfg(windows)]
+pub mod win32;
+
+use geometry::{MonitorInfo, NOTCH_WINDOW_BASE, Rect, pick_monitor, window_rect};
+use std::sync::Mutex;
+use std::thread;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+
+use crate::settings::SettingsState;
+
+pub const NOTCH_LABEL: &str = "notch";
+
+/// Rect "clicable" en px CSS relativos a la ventana (píldora + mascota si se ve).
+#[derive(Default, Clone, Copy)]
+struct HitCss {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+/// Estado compartido de la ventana del notch.
+#[derive(Default)]
+pub struct NotchState {
+    hit: Mutex<HitCss>,
+    /// Rect físico actual de la ventana y escala de su monitor.
+    placed: Mutex<Option<(Rect, f64)>>,
+    monitor_rect: Mutex<Option<Rect>>,
+    monitor_ids: Mutex<Vec<String>>,
+}
+
+fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
+    app.get_webview_window(NOTCH_LABEL)
+}
+
+/// Monitores tal como los ve Tauri.
+pub fn list_monitors(app: &AppHandle) -> Vec<MonitorInfo> {
+    let Some(win) = notch_window(app) else { return vec![] };
+    let primary = win.primary_monitor().ok().flatten().and_then(|m| m.name().cloned());
+    win.available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let id = m.name().cloned().unwrap_or_else(|| format!("monitor-{i}"));
+            MonitorInfo {
+                primary: primary.as_deref() == Some(id.as_str()),
+                id,
+                rect: Rect {
+                    x: m.position().x,
+                    y: m.position().y,
+                    w: m.size().width as i32,
+                    h: m.size().height as i32,
+                },
+                scale: m.scale_factor(),
+            }
+        })
+        .collect()
+}
+
+/// Coloca la ventana del notch según los ajustes y la muestra.
+pub fn place(app: &AppHandle) {
+    let Some(win) = notch_window(app) else { return };
+    let settings = app.state::<SettingsState>().0.lock().unwrap().clone();
+    let monitors = list_monitors(app);
+    let Some(mon) = pick_monitor(&monitors, settings.monitor_id.as_deref()) else { return };
+    let r = window_rect(mon, NOTCH_WINDOW_BASE.0, NOTCH_WINDOW_BASE.1, settings.attach);
+    let _ = win.set_size(PhysicalSize::new(r.w as u32, r.h as u32));
+    let _ = win.set_position(PhysicalPosition::new(r.x, r.y));
+    let state = app.state::<NotchState>();
+    *state.placed.lock().unwrap() = Some((r, mon.scale));
+    *state.monitor_rect.lock().unwrap() = Some(mon.rect);
+    *state.monitor_ids.lock().unwrap() = monitors.iter().map(|m| m.id.clone()).collect();
+    let _ = win.show();
+    apply_no_activate(&win);
+}
+
+/// Tauri reescribe los estilos al mostrar la ventana: hay que aplicarlo después de `show()`.
+fn apply_no_activate(win: &WebviewWindow) {
+    #[cfg(windows)]
+    if let Ok(hwnd) = win.hwnd() {
+        win32::make_no_activate(hwnd.0 as isize);
+    }
+    #[cfg(not(windows))]
+    let _ = win;
+}
+
+#[tauri::command]
+pub fn set_hit_rect(state: tauri::State<'_, NotchState>, x: f64, y: f64, w: f64, h: f64) {
+    *state.hit.lock().unwrap() = HitCss { x, y, w, h };
+}
+
+#[tauri::command]
+pub fn list_monitors_cmd(app: AppHandle) -> Vec<MonitorInfo> {
+    list_monitors(&app)
+}
+
+/// Rect clicable en píxeles físicos de pantalla.
+fn hit_physical(state: &NotchState) -> Option<Rect> {
+    let (win, scale) = (*state.placed.lock().unwrap())?;
+    let h = *state.hit.lock().unwrap();
+    Some(Rect {
+        x: win.x + (h.x * scale).round() as i32,
+        y: win.y + (h.y * scale).round() as i32,
+        w: (h.w * scale).round() as i32,
+        h: (h.h * scale).round() as i32,
+    })
+}
+
+/// Prepara la ventana y arranca los hilos de cursor y pantalla completa.
+pub fn setup(app: &AppHandle) {
+    if let Some(win) = notch_window(app) {
+        let _ = win.set_ignore_cursor_events(true);
+    }
+    place(app);
+    spawn_cursor_thread(app.clone());
+    spawn_fullscreen_thread(app.clone());
+}
+
+/// Deja pasar los clics fuera de la píldora: ignora el ratón salvo dentro del rect clicable.
+fn spawn_cursor_thread(app: AppHandle) {
+    thread::spawn(move || {
+        let mut ignoring = true;
+        loop {
+            let state = app.state::<NotchState>();
+            let (cx, cy) = cursor_pos();
+            let placed = state.placed.lock().unwrap().map(|(r, _)| r);
+            let near = placed.is_some_and(|r| {
+                Rect { x: r.x - 100, y: r.y - 100, w: r.w + 200, h: r.h + 200 }.contains(cx, cy)
+            });
+            let inside = hit_physical(&state).is_some_and(|r| r.contains(cx, cy));
+            if inside == ignoring {
+                ignoring = !inside;
+                if let Some(win) = notch_window(&app) {
+                    let _ = win.set_ignore_cursor_events(ignoring);
+                }
+            }
+            thread::sleep(Duration::from_millis(if near { 50 } else { 250 }));
+        }
+    });
+}
+
+/// Cada segundo: oculta el notch si hay algo a pantalla completa; cada 2 s, recoloca si cambian los monitores.
+fn spawn_fullscreen_thread(app: AppHandle) {
+    thread::spawn(move || {
+        let mut hidden = false;
+        let mut tick: u64 = 0;
+        loop {
+            thread::sleep(Duration::from_secs(1));
+            tick += 1;
+            let state = app.state::<NotchState>();
+            if tick % 2 == 0 {
+                let ids: Vec<String> = list_monitors(&app).into_iter().map(|m| m.id).collect();
+                if ids != *state.monitor_ids.lock().unwrap() {
+                    place(&app);
+                }
+            }
+            let hide_setting = app.state::<SettingsState>().0.lock().unwrap().hide_in_fullscreen;
+            let full = hide_setting && is_foreground_fullscreen(&app, &state);
+            if full != hidden {
+                hidden = full;
+                if let Some(win) = notch_window(&app) {
+                    if full {
+                        let _ = win.hide();
+                    } else {
+                        let _ = win.show();
+                        apply_no_activate(&win);
+                    }
+                }
+                let _ = app.emit("nala://fullscreen", full);
+            }
+        }
+    });
+}
+
+#[cfg(windows)]
+fn cursor_pos() -> (i32, i32) {
+    win32::cursor_pos()
+}
+
+#[cfg(not(windows))]
+fn cursor_pos() -> (i32, i32) {
+    (0, 0)
+}
+
+#[cfg(windows)]
+fn is_foreground_fullscreen(app: &AppHandle, state: &NotchState) -> bool {
+    let Some(mon) = *state.monitor_rect.lock().unwrap() else { return false };
+    let Some((rect, class, hwnd)) = win32::foreground() else { return false };
+    let own = notch_window(app).and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize);
+    if own == Some(hwnd) {
+        return false;
+    }
+    fullscreen::is_fullscreen(Some(&rect), &class, &mon)
+}
+
+#[cfg(not(windows))]
+fn is_foreground_fullscreen(_: &AppHandle, _: &NotchState) -> bool {
+    false
+}

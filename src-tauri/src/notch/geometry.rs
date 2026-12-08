@@ -1,0 +1,92 @@
+//! Cálculo de dónde va la ventana del notch.
+
+use crate::settings::Attach;
+use serde::Serialize;
+
+/// Tamaño base (a escala 1.0) de la ventana del notch: cabe el notch abierto
+/// a 150 % y la zona de la mascota bajo la píldora.
+pub const NOTCH_WINDOW_BASE: (i32, i32) = (640, 300);
+
+/// Separación del borde superior cuando el notch flota.
+const FLOATING_GAP: f64 = 8.0;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize)]
+pub struct Rect {
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+}
+
+impl Rect {
+    pub fn contains(&self, px: i32, py: i32) -> bool {
+        px >= self.x && px < self.x + self.w && py >= self.y && py < self.y + self.h
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct MonitorInfo {
+    pub id: String,
+    pub rect: Rect,
+    pub scale: f64,
+    pub primary: bool,
+}
+
+/// El monitor elegido; si ya no existe, el principal; si no hay principal, el primero.
+pub fn pick_monitor<'a>(monitors: &'a [MonitorInfo], wanted: Option<&str>) -> Option<&'a MonitorInfo> {
+    wanted
+        .and_then(|id| monitors.iter().find(|m| m.id == id))
+        .or_else(|| monitors.iter().find(|m| m.primary))
+        .or_else(|| monitors.first())
+}
+
+/// Rect físico de la ventana: tamaño base × escala del monitor, centrada arriba.
+pub fn window_rect(mon: &MonitorInfo, base_w: i32, base_h: i32, attach: Attach) -> Rect {
+    let w = (base_w as f64 * mon.scale).round() as i32;
+    let h = (base_h as f64 * mon.scale).round() as i32;
+    let gap = match attach {
+        Attach::Joined => 0,
+        Attach::Floating => (FLOATING_GAP * mon.scale).round() as i32,
+    };
+    Rect { x: mon.rect.x + (mon.rect.w - w) / 2, y: mon.rect.y + gap, w, h }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::settings::Attach;
+
+    fn mon(id: &str, x: i32, w: i32, scale: f64, primary: bool) -> MonitorInfo {
+        MonitorInfo { id: id.into(), rect: Rect { x, y: 0, w, h: 1080 }, scale, primary }
+    }
+
+    #[test]
+    fn picks_wanted() {
+        let m = [mon("A", 0, 1920, 1.0, true), mon("B", 1920, 2560, 1.5, false)];
+        assert_eq!(pick_monitor(&m, Some("B")).unwrap().id, "B");
+    }
+
+    #[test]
+    fn missing_monitor_falls_back_to_primary() {
+        let m = [mon("A", 0, 1920, 1.0, false), mon("B", 1920, 1920, 1.0, true)];
+        assert_eq!(pick_monitor(&m, Some("Z")).unwrap().id, "B");
+    }
+
+    #[test]
+    fn no_monitors_none() {
+        assert!(pick_monitor(&[], None).is_none());
+    }
+
+    #[test]
+    fn centered_top_scaled() {
+        let m = mon("B", 1920, 2560, 1.5, true);
+        let r = window_rect(&m, 640, 300, Attach::Joined);
+        assert_eq!(r, Rect { x: 1920 + (2560 - 960) / 2, y: 0, w: 960, h: 450 });
+    }
+
+    #[test]
+    fn floating_offset() {
+        let m = mon("A", 0, 1920, 1.0, true);
+        assert_eq!(window_rect(&m, 640, 300, Attach::Floating).y, 8);
+    }
+}

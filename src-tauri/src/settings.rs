@@ -197,6 +197,7 @@ pub fn set_settings(
     save_to(&data_dir(), &s).map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = s.clone();
     let _ = app.emit("nala://settings", &s);
+    crate::notch::place(&app);
     Ok(s)
 }
 
