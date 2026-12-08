@@ -26,6 +26,7 @@
   import UpdateCard from './UpdateCard.svelte';
   import NewsCard from './NewsCard.svelte';
   import { update, showNews } from '../features/updates/store';
+  import { notchCard } from '../features/updates/model';
   import { ocr, dismissOcr } from './ocrStore';
   import { chatRequest } from '../features/chat/store';
 
@@ -64,6 +65,7 @@
   let toast = $derived($toasts[$toasts.length - 1]);
   let shape = $derived(open ? OPEN : toast ? TOAST : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
+  let card = $derived(notchCard({ update: !!$update, news: $showNews, typing: $typing, pageId: page?.id ?? '' }));
 
   let hovered = false;
   let dragging = $state(false);
@@ -166,9 +168,9 @@
           <OcrCard />
         {:else if shouldShowStartupCard($settings)}
           <StartupCard />
-        {:else if $update && !$typing}
+        {:else if card === 'update'}
           <UpdateCard />
-        {:else if $showNews && !$typing}
+        {:else if card === 'news'}
           <NewsCard />
         {:else}
           {#if page}<page.component />{/if}

@@ -45,7 +45,9 @@ if ($signed) {
       }
     }
   }
-  $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 'release/latest.json'
+  # Sin BOM: el updater de Tauri no acepta JSON con BOM (Set-Content -Encoding utf8 lo añade en PS 5.1).
+  $json = $manifest | ConvertTo-Json -Depth 5
+  [IO.File]::WriteAllText((Join-Path (Get-Location) 'release/latest.json'), $json, (New-Object Text.UTF8Encoding $false))
   Write-Host "==> release/latest.json listo (sube NalaSetup.exe y latest.json a la release v$version)"
 }
 $mb = [math]::Round((Get-Item 'release/NalaSetup.exe').Length / 1MB, 1)

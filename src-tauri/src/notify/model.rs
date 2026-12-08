@@ -55,6 +55,18 @@ pub fn for_frontend(mut n: NotifItem, preview: bool) -> NotifItem {
     n
 }
 
+/// Un sondeo: con la lectura fallida (`None`) no se toca nada; la primera lectura solo marca las
+/// que ya había; después devuelve las nuevas en orden.
+pub fn poll_step(seen: Option<HashSet<u32>>, read: Option<Vec<NotifItem>>) -> (Option<HashSet<u32>>, Vec<NotifItem>) {
+    let Some(current) = read else { return (seen, Vec::new()) };
+    let ids = current.iter().map(|n| n.id).collect();
+    let new = match &seen {
+        Some(prev) => new_items(prev, current),
+        None => Vec::new(),
+    };
+    (Some(ids), new)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -101,5 +113,17 @@ mod tests {
         let n = item(1, 1);
         assert_eq!(for_frontend(n.clone(), false).body, "");
         assert_eq!(for_frontend(n, true).body, "b");
+    }
+
+    #[test]
+    fn failed_read_keeps_the_seen_set_and_emits_nothing() {
+        let it = |id: u32| NotifItem { id, app: "A".into(), aumid: "A".into(), title: "t".into(), body: "b".into(), at: id as i64 };
+        let (seen, new) = poll_step(None, Some(vec![it(1)]));
+        assert!(new.is_empty());
+        let (seen, new) = poll_step(seen, None);
+        assert!(new.is_empty());
+        assert_eq!(seen, Some(HashSet::from([1])));
+        let (_, new) = poll_step(seen, Some(vec![it(1), it(2)]));
+        assert_eq!(new.iter().map(|n| n.id).collect::<Vec<_>>(), vec![2]);
     }
 }

@@ -33,8 +33,13 @@ export function openNotif(n: Notif): void {
   invoke('notify_open', { aumid: n.aumid }).catch(() => {});
 }
 
+/** Mientras Windows no dé permiso, se vuelve a preguntar cada 15 s (el permiso llega desde fuera). */
+async function watchStatus(): Promise<void> {
+  if ((await refreshNotifyStatus()) !== 'ok') setTimeout(watchStatus, 15_000);
+}
+
 export async function initNotifyStore(): Promise<void> {
-  refreshNotifyStatus();
+  watchStatus();
   // Al apagar la vista previa, el texto se borra también de lo ya recibido.
   settings.subscribe((s) => {
     if (!s.notifications.preview) notifs.update((l) => (l.some((n) => n.body) ? l.map((n) => ({ ...n, body: '' })) : l));

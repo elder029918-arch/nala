@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareVersions, shouldShowNews } from './model';
+import { compareVersions, shouldShowNews, initialLastSeen, notchCard } from './model';
 import { CHANGELOG, newsFor } from '../../lib/changelog';
 
 describe('versiones', () => {
@@ -25,5 +25,28 @@ describe('novedades', () => {
     }
     expect(newsFor('0.7.0').length).toBeGreaterThanOrEqual(3);
     expect(newsFor('9.9.9')).toEqual([]);
+  });
+});
+
+describe('initialLastSeen', () => {
+  it('primera instalación: marca la versión actual como vista', () => {
+    expect(initialLastSeen('', '0.7.0', false)).toBe('0.7.0');
+  });
+  it('instalación de 0.6.0 (sin el campo): cuenta como 0.6.0 para enseñar Novedades', () => {
+    expect(initialLastSeen('', '0.7.0', true)).toBe('0.6.0');
+  });
+  it('con valor guardado no cambia nada', () => {
+    expect(initialLastSeen('0.7.0', '0.8.0', true)).toBeNull();
+  });
+});
+
+describe('notchCard', () => {
+  const base = { update: true, news: true, typing: false, pageId: 'home' };
+  it('solo en Inicio y sin escribir', () => {
+    expect(notchCard(base)).toBe('update');
+    expect(notchCard({ ...base, update: false })).toBe('news');
+    expect(notchCard({ ...base, pageId: 'chat' })).toBeNull();
+    expect(notchCard({ ...base, typing: true })).toBeNull();
+    expect(notchCard({ ...base, update: false, news: false })).toBeNull();
   });
 });

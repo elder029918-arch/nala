@@ -6,6 +6,16 @@
   let version = $state('');
   let enabled = $state(false);
   let status = $state('');
+  let found = $state<string | null>(null);
+
+  async function install() {
+    status = 'Descargando… Nala se reiniciará sola';
+    try {
+      await invoke('updates_install');
+    } catch (e) {
+      status = String(e);
+    }
+  }
 
   onMount(async () => {
     const st = await invoke<{ enabled: boolean; current: string }>('updates_status').catch(() => null);
@@ -16,7 +26,8 @@
     status = 'Comprobando…';
     try {
       const u = await invoke<{ version: string } | null>('updates_check');
-      status = u ? `Nala ${u.version} está lista: ábrela desde el notch` : 'Tienes la última versión';
+      found = u?.version ?? null;
+      status = u ? `Nala ${u.version} está lista` : 'Tienes la última versión';
     } catch (e) {
       status = String(e);
     }
@@ -28,7 +39,11 @@
   <strong>{version || '—'}</strong>
 </Row>
 <Row label="Actualizaciones" hint={enabled ? 'Desde las releases de GitHub, con firma verificada' : 'Se activan cuando generes la clave del updater (ver README)'}>
-  <button disabled={!enabled} onclick={check}>Buscar actualizaciones</button>
+  {#if found}
+    <button onclick={install}>Actualizar ahora</button>
+  {:else}
+    <button disabled={!enabled} onclick={check}>Buscar actualizaciones</button>
+  {/if}
 </Row>
 {#if status}<p class="status">{status}</p>{/if}
 <h3>Créditos</h3>

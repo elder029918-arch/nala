@@ -20,9 +20,10 @@
 </div>
 
 <style>
-  .toast { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; box-sizing: border-box; font-weight: 600; white-space: nowrap; animation: in 0.2s ease both; }
+  .toast { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; box-sizing: border-box; font-weight: 600; white-space: nowrap; animation: in 0.2s ease both; min-width: 0; max-width: 100%; }
   .toast.strip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); height: 26px; border-radius: 13px; background: rgba(255,255,255,0.12); font-size: 12px; z-index: 3; }
-  .text { overflow: hidden; text-overflow: ellipsis; max-width: 420px; }
+  .text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .toast.strip { max-width: 90%; }
   .toast.link { cursor: pointer; }
   .bar { flex: 1; min-width: 60px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.2); overflow: hidden; }
   .fill { display: block; height: 100%; background: #fff; transition: width 0.15s ease; }

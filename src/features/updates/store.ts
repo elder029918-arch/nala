@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { derived, get, writable } from 'svelte/store';
 import { settings, saveSettings } from '../../lib/settings';
 import { pushReminder } from '../../notch/toastStore';
-import { shouldShowNews } from './model';
+import { shouldShowNews, initialLastSeen } from './model';
 
 export interface UpdateInfo { version: string; notes: string }
 
@@ -56,7 +56,8 @@ export async function initNews(): Promise<void> {
   const v = get(appVersion) || (await invoke<{ current: string }>('updates_status')).current;
   appVersion.set(v);
   const s = get(settings);
-  if (s.lastSeenVersion.trim() === '') settings.set(await saveSettings({ ...s, lastSeenVersion: v }));
+  const init = initialLastSeen(s.lastSeenVersion, v, s.autostartPrompted);
+  if (init !== null) settings.set(await saveSettings({ ...s, lastSeenVersion: init }));
 }
 
 export const showNews = derived([settings, appVersion], ([$s, $v]) => ($v ? shouldShowNews($s.lastSeenVersion, $v) : false));

@@ -11,7 +11,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::settings::SettingsState;
-use model::{for_frontend, new_items, valid_aumid};
+use model::{for_frontend, poll_step, valid_aumid};
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -79,15 +79,11 @@ pub fn spawn(app: AppHandle) {
                 std::thread::sleep(Duration::from_secs(10));
                 continue;
             }
-            let current = win::read_toasts();
-            let ids: HashSet<u32> = current.iter().map(|n| n.id).collect();
-            // La primera lectura solo marca las que ya había: no se repasan notificaciones viejas.
-            if let Some(prev) = &seen {
-                for n in new_items(prev, current) {
-                    let _ = app.emit("nala://notification", for_frontend(n, cfg.preview));
-                }
+            let (next, new) = poll_step(seen.take(), win::read_toasts());
+            seen = next;
+            for n in new {
+                let _ = app.emit("nala://notification", for_frontend(n, cfg.preview));
             }
-            seen = Some(ids);
             std::thread::sleep(Duration::from_secs(2));
         }
     });

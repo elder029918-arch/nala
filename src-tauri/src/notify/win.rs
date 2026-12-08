@@ -52,12 +52,11 @@ fn item(n: &UserNotification) -> windows::core::Result<NotifItem> {
 }
 
 /// Notificaciones de tipo toast que hay ahora en el centro de actividades.
-pub fn read_toasts() -> Vec<NotifItem> {
-    let Ok(list) = UserNotificationListener::Current()
+/// `None` si Windows no respondió (no es lo mismo que "no hay ninguna").
+pub fn read_toasts() -> Option<Vec<NotifItem>> {
+    let list = UserNotificationListener::Current()
         .and_then(|l| l.GetNotificationsAsync(NotificationKinds::Toast))
         .and_then(|op| op.join())
-    else {
-        return Vec::new();
-    };
-    list.into_iter().filter_map(|n| item(&n).ok()).collect()
+        .ok()?;
+    Some(list.into_iter().filter_map(|n| item(&n).ok()).collect())
 }

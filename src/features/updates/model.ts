@@ -14,3 +14,16 @@ export function compareVersions(a: string, b: string): -1 | 0 | 1 {
 export function shouldShowNews(lastSeen: string, current: string): boolean {
   return lastSeen.trim() !== '' && compareVersions(lastSeen, current) < 0;
 }
+
+/** Valor inicial de `lastSeenVersion` (o `null` si ya tiene). Una instalación anterior a 0.7.0 no
+ * guardaba el campo: si ya pasó por el arranque, cuenta como 0.6.0 para que vea las Novedades. */
+export function initialLastSeen(lastSeen: string, current: string, existingInstall: boolean): string | null {
+  if (lastSeen.trim() !== '') return null;
+  return existingInstall ? '0.6.0' : current;
+}
+
+/** Tarjeta de actualización/novedades: solo en Inicio y sin estar escribiendo (no tapa el chat). */
+export function notchCard(o: { update: boolean; news: boolean; typing: boolean; pageId: string }): 'update' | 'news' | null {
+  if (o.typing || o.pageId !== 'home') return null;
+  return o.update ? 'update' : o.news ? 'news' : null;
+}
