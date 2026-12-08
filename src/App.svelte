@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Notch from './notch/Notch.svelte';
   import { initSettingsStore } from './lib/settings';
+  import { initPowerStore } from './lib/power';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
 
@@ -10,6 +11,7 @@
 
   onMount(() => {
     initSettingsStore().catch(() => {});
+    initPowerStore().catch(() => {});
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
   });

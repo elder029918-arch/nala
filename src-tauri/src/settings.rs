@@ -160,7 +160,9 @@ pub fn load_from(dir: &Path) -> Settings {
     let Ok(text) = fs::read_to_string(&path) else {
         return Settings::default();
     };
-    match serde_json::from_str::<Settings>(&text) {
+    // El Bloc de notas puede guardar con BOM UTF-8; no es un archivo corrupto.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    match serde_json::from_str::<Settings>(text) {
         Ok(s) => sanitize(s),
         Err(_) => {
             let bak = dir.join(format!("{FILE}.bak"));
@@ -238,6 +240,14 @@ mod tests {
         let s = load_from(d.path());
         assert_eq!(s.user_name, "Ana");
         assert_eq!(s.mascot.idle_minutes, 2);
+    }
+
+    #[test]
+    fn utf8_bom_is_accepted() {
+        let d = tempdir().unwrap();
+        fs::write(d.path().join("settings.json"), "\u{feff}{\"userName\":\"Ana\"}").unwrap();
+        assert_eq!(load_from(d.path()).user_name, "Ana");
+        assert!(!d.path().join("settings.json.bak").exists());
     }
 
     #[test]

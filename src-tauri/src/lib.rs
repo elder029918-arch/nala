@@ -1,4 +1,6 @@
+mod battery;
 mod notch;
+mod presence;
 mod settings;
 
 use std::sync::Mutex;
@@ -9,15 +11,19 @@ pub fn run() {
     tauri::Builder::default()
         .manage(settings::SettingsState(Mutex::new(loaded)))
         .manage(notch::NotchState::default())
+        .manage(battery::PowerState::default())
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
             settings::set_settings,
             notch::set_hit_rect,
             notch::list_monitors_cmd,
-            notch::get_glass_mode
+            notch::get_glass_mode,
+            battery::get_power
         ])
         .setup(|app| {
             notch::setup(app.handle());
+            presence::spawn(app.handle().clone());
+            battery::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
