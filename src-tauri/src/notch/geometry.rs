@@ -5,7 +5,7 @@ use serde::Serialize;
 
 /// Tamaño base (a escala 1.0) de la ventana del notch: cabe el notch abierto
 /// a 150 % y la zona de la mascota bajo la píldora.
-pub const NOTCH_WINDOW_BASE: (i32, i32) = (640, 300);
+pub const NOTCH_WINDOW_BASE: (i32, i32) = (880, 320);
 
 /// Separación del borde superior cuando el notch flota.
 const FLOATING_GAP: f64 = 8.0;

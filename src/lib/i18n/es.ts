@@ -2,6 +2,8 @@
 export const es = {
   appName: 'Nala',
   settingsTitle: 'Nala · Ajustes',
+  pageHome: 'Inicio',
+  batteryCharging: 'Cargando',
 } as const;
 
 export type TextKey = keyof typeof es;

@@ -1,8 +1,14 @@
 <script lang="ts">
-  import { t } from './lib/i18n/es';
+  import { onMount } from 'svelte';
+  import Notch from './notch/Notch.svelte';
+  import { initSettingsStore } from './lib/settings';
+
+  onMount(() => {
+    initSettingsStore().catch(() => {});
+  });
 </script>
 
-<main class="notch-root">{t('appName')}</main>
+<Notch />
 
 <style>
   :global(html), :global(body) {
@@ -12,5 +18,4 @@
     font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif;
     user-select: none;
   }
-  .notch-root { color: white; }
 </style>

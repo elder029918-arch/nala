@@ -1,0 +1,51 @@
+<script lang="ts">
+  import type { Snippet } from 'svelte';
+  import { hitArea } from './hitRect';
+
+  let {
+    width, height, radius, tint, glass, durationMs,
+    onenter, onleave, onclick, oncontextmenu, children,
+  }: {
+    width: number; height: number; radius: number; tint: string; glass: 'acrylic' | 'fallback';
+    durationMs: number; onenter: () => void; onleave: () => void; onclick: () => void;
+    oncontextmenu: (e: MouseEvent) => void; children: Snippet;
+  } = $props();
+
+  function rgba(hex: string, a: number): string {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
+  }
+  let bg = $derived(rgba(tint, glass === 'acrylic' ? 0.55 : 0.92));
+</script>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div
+  class="pill"
+  use:hitArea
+  style:width="{width}px"
+  style:height="{height}px"
+  style:border-radius="0 0 {radius}px {radius}px"
+  style:background={bg}
+  style:--dur="{durationMs}ms"
+  onmouseenter={onenter}
+  onmouseleave={onleave}
+  onclick={onclick}
+  oncontextmenu={oncontextmenu}
+>
+  {@render children()}
+</div>
+
+<style>
+  .pill {
+    position: relative;
+    color: #fff;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    transition:
+      width var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
+      height var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
+      border-radius var(--dur) ease,
+      background var(--dur) ease;
+    cursor: default;
+  }
+</style>
