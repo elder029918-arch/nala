@@ -1,6 +1,7 @@
 //! Ventana del notch: colocación, clics que atraviesan y pantalla completa.
 
 pub mod fullscreen;
+pub mod glass;
 pub mod geometry;
 #[cfg(windows)]
 pub mod win32;
@@ -32,6 +33,7 @@ pub struct NotchState {
     placed: Mutex<Option<(Rect, f64)>>,
     monitor_rect: Mutex<Option<Rect>>,
     monitor_ids: Mutex<Vec<String>>,
+    glass: Mutex<Option<glass::GlassMode>>,
 }
 
 fn notch_window(app: &AppHandle) -> Option<WebviewWindow> {
@@ -95,6 +97,32 @@ pub fn set_hit_rect(state: tauri::State<'_, NotchState>, x: f64, y: f64, w: f64,
     *state.hit.lock().unwrap() = HitCss { x, y, w, h };
 }
 
+/// Modo de vidrio actual según ajustes, Windows y ahorro de batería.
+fn current_glass(app: &AppHandle) -> glass::GlassMode {
+    let enabled = app.state::<SettingsState>().0.lock().unwrap().glass;
+    #[cfg(windows)]
+    let saver = win32::power_status().is_some_and(|(_, _, _, flag)| flag == 1);
+    #[cfg(not(windows))]
+    let saver = false;
+    glass::glass_mode(enabled, glass::transparency_on(), saver)
+}
+
+/// Recalcula el vidrio y avisa al frontend si cambió.
+pub fn refresh_glass(app: &AppHandle) {
+    let mode = current_glass(app);
+    let state = app.state::<NotchState>();
+    let mut last = state.glass.lock().unwrap();
+    if *last != Some(mode) {
+        *last = Some(mode);
+        let _ = app.emit("nala://glass", mode);
+    }
+}
+
+#[tauri::command]
+pub fn get_glass_mode(app: AppHandle) -> glass::GlassMode {
+    current_glass(&app)
+}
+
 #[tauri::command]
 pub fn list_monitors_cmd(app: AppHandle) -> Vec<MonitorInfo> {
     list_monitors(&app)
@@ -154,6 +182,9 @@ fn spawn_fullscreen_thread(app: AppHandle) {
             thread::sleep(Duration::from_secs(1));
             tick += 1;
             let state = app.state::<NotchState>();
+            if tick % 5 == 0 {
+                refresh_glass(&app);
+            }
             if tick % 2 == 0 {
                 let ids: Vec<String> = list_monitors(&app).into_iter().map(|m| m.id).collect();
                 if ids != *state.monitor_ids.lock().unwrap() {

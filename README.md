@@ -24,3 +24,9 @@ npm run release        # tests + build + release/NalaSetup.exe
 ## Datos
 
 Nala guarda sus ajustes y datos en `%APPDATA%\Nala\`. No envía telemetría.
+
+## Limitaciones conocidas
+
+- **Vidrio:** la píldora se dibuja translúcida (si Windows tiene la transparencia activada y no hay
+  ahorro de batería) u opaca, pero sin el desenfoque *acrylic* de Windows. Ese desenfoque se aplica a
+  toda la zona visible de la ventana y difuminaría también el área de la mascota bajo la píldora.

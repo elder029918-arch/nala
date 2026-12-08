@@ -13,7 +13,8 @@ pub fn run() {
             settings::get_settings,
             settings::set_settings,
             notch::set_hit_rect,
-            notch::list_monitors_cmd
+            notch::list_monitors_cmd,
+            notch::get_glass_mode
         ])
         .setup(|app| {
             notch::setup(app.handle());

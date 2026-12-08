@@ -46,3 +46,11 @@ pub fn make_no_activate(raw_hwnd: isize) {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
     }
 }
+
+/// Estado de energía crudo: (ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag).
+pub fn power_status() -> Option<(u8, u8, u8, u8)> {
+    use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+    let mut st = SYSTEM_POWER_STATUS::default();
+    unsafe { GetSystemPowerStatus(&mut st).ok()? };
+    Some((st.ACLineStatus, st.BatteryFlag, st.BatteryLifePercent, st.SystemStatusFlag))
+}

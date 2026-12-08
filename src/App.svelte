@@ -2,13 +2,20 @@
   import { onMount } from 'svelte';
   import Notch from './notch/Notch.svelte';
   import { initSettingsStore } from './lib/settings';
+  import { invoke } from '@tauri-apps/api/core';
+  import { listen } from '@tauri-apps/api/event';
+
+  type GlassMode = 'acrylic' | 'fallback';
+  let glassMode = $state<GlassMode>('fallback');
 
   onMount(() => {
     initSettingsStore().catch(() => {});
+    invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
+    listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
   });
 </script>
 
-<Notch />
+<Notch {glassMode} />
 
 <style>
   :global(html), :global(body) {

@@ -198,6 +198,7 @@ pub fn set_settings(
     *state.0.lock().unwrap() = s.clone();
     let _ = app.emit("nala://settings", &s);
     crate::notch::place(&app);
+    crate::notch::refresh_glass(&app);
     Ok(s)
 }
 
