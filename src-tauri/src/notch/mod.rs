@@ -230,7 +230,8 @@ fn spawn_cursor_thread(app: AppHandle) {
                     let _ = win.set_ignore_cursor_events(ignoring);
                 }
             }
-            let ms = if left_down && near { 30 } else if near { 50 } else { 250 };
+            // Rápido cerca del notch (respuesta inmediata al ratón); lejos, algo menos.
+            let ms = if near { 30 } else { 80 };
             thread::sleep(Duration::from_millis(ms));
         }
     });

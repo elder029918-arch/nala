@@ -274,7 +274,7 @@
   .eq i:nth-child(3) { animation-delay: -0.6s; }
   .eq.paused i { animation: none; height: 3px; opacity: 0.5; }
   @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
-  .content { position: relative; height: 100%; padding: 30px 40px 14px; box-sizing: border-box; animation: appear var(--dur) ease both; }
+  .content { position: relative; height: 100%; padding: 30px 40px 14px; box-sizing: border-box; animation: appear var(--dur) cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: top center; }
   .content.blur { animation-name: appear-blur; }
   .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
   .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,0.35); cursor: pointer; transition: width 0.2s ease; }
@@ -287,6 +287,6 @@
   .arrow.l { left: 8px; }
   .arrow.r { right: 8px; }
   .dot-icon { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; pointer-events: none; }
-  @keyframes appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-  @keyframes appear-blur { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
+  @keyframes appear { from { opacity: 0; transform: scale(0.96) translateY(-6px); filter: blur(4px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+  @keyframes appear-blur { from { opacity: 0; transform: scale(0.94); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
 </style>

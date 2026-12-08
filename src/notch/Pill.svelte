@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { hitArea } from './hitRect';
+  import { springCurve } from './spring';
+  const SPRING = springCurve();
 
   let {
     width, height, radius, tint, glass, durationMs, hidden = false,
@@ -29,6 +31,7 @@
   style:border-radius="0 0 {radius}px {radius}px"
   style:background={bg}
   style:--dur="{durationMs}ms"
+  style:--spring={SPRING}
   onmouseenter={onenter}
   onmouseleave={onleave}
   onclick={onclick}
@@ -45,9 +48,9 @@
     overflow: hidden;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
     transition:
-      width var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
-      height var(--dur) cubic-bezier(0.2, 0.9, 0.25, 1.1),
-      border-radius var(--dur) ease,
+      width calc(var(--dur) * 1.6) var(--spring),
+      height calc(var(--dur) * 1.6) var(--spring),
+      border-radius calc(var(--dur) * 1.6) var(--spring),
       background var(--dur) ease,
       opacity var(--dur) ease;
     cursor: default;

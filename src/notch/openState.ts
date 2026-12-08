@@ -2,7 +2,7 @@
 export type OpenEvent = 'enter' | 'leave' | 'click' | 'timeout';
 export type OpenMode = 'hover' | 'click';
 
-export const OPEN_DELAY_MS = 150;
+export const OPEN_DELAY_MS = 80;
 export const CLOSE_DELAY_MS = 400;
 
 export function nextOpen(open: boolean, ev: OpenEvent, mode: OpenMode): boolean {
