@@ -51,6 +51,32 @@ npm run release        # tests + build + release/NalaSetup.exe
   para cambiar de página, opción para ocultar el notch cuando está vacío (se despliega al pasar el
   ratón por el borde de arriba), estilo nuevo **negro y color** y Ajustes con barra lateral y
   buscador.
+- **Fase 9:** soltar archivos y carpetas en el notch (destino de arrastre nativo), notch más rápido
+  con animación de muelle, **hablar con Nala** (mantén `Ctrl + Espacio`, habla y suelta, o di
+  "oye Nala"): abre apps del menú Inicio, controla la música y el volumen, pone música de lo que
+  pidas o pregunta en el chat; y **control desde el móvil** (Ajustes → Móvil, con código QR).
+
+## Hablar con Nala (voz)
+
+- **Con clave de Groq e internet:** lo que dices se transcribe con Groq Whisper; el audio solo vive
+  en memoria y nunca se guarda ni se escribe en registros.
+- **Sin internet o sin clave:** Windows entiende una lista fija de órdenes en el propio PC ("abre
+  Spotify", "pausa", "siguiente", "sube el volumen"…). Necesita el **paquete de voz en español**:
+  Configuración → Hora e idioma → Voz → Agregar idiomas → Español (Ajustes → Voz te lleva ahí).
+- **"Oye Nala"** escucha solo esa frase, en el PC y sin internet. Se apaga en Ajustes → Voz.
+- `Ctrl + Espacio` es el autocompletado de VS Code y en algunos teclados cambia de idioma: Ajustes →
+  Voz permite usar `Ctrl + Mayús + Espacio` o `Ctrl + Alt + V`.
+- Windows debe permitir el micrófono a las apps de escritorio (Configuración → Privacidad →
+  Micrófono).
+
+## Control desde el móvil
+
+Ajustes → Móvil → "Permitir el control desde el móvil" (apagado por defecto). Escanea el código QR
+con el móvil conectado a la misma Wi‑Fi: verás lo que suena, anterior/pausa/siguiente, volumen,
+botones para abrir apps y "Dile algo a Nala". La primera vez Windows pide permiso en el
+**cortafuegos**: permite las **redes privadas**. Solo responde a equipos de tu red local, con un
+token secreto (botón para generar uno nuevo) y como mucho 20 peticiones por segundo; usa el puerto
+47470.
 
 ## Activar las notificaciones (una vez por PC)
 
@@ -95,8 +121,8 @@ sin conexión. No envía telemetría. Solo usa la red para
 descargar el enlace iCal que pegues en Ajustes → Calendario (cada 15 minutos; el enlace no se
 guarda en ningún log), para las tasas de cambio ([Frankfurter](https://frankfurter.dev) y, de
 respaldo, [open.er-api.com](https://open.er-api.com); como mucho cada 12 h por moneda, guardadas en
-`data\rates.json`) y para Groq, solo cuando completes `groq.rs` y guardes tu clave (cifrada en
-`groq.key`), y para el clima en [Open-Meteo](https://open-meteo.com) (la ubicación se envía
+`data\rates.json`) y para Groq (chat y transcripción de voz), solo cuando guardes tu clave (cifrada
+en `groq.key`), y para el clima en [Open-Meteo](https://open-meteo.com) (la ubicación se envía
 redondeada a ~1 km, cada 30 min; solo se guarda el último pronóstico en `data\weather.json`). Las
 horas de oración se calculan sin conexión.
 
