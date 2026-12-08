@@ -1,3 +1,4 @@
+mod voice;
 mod assistant;
 mod ai;
 mod alerts;
@@ -101,6 +102,7 @@ pub fn run() {
             clipboard::spawn(app.handle().clone());
             ocr::register_shortcut(app.handle());
             ai::register_shortcut(app.handle());
+            voice::apply(app.handle());
             calendar::spawn(app.handle().clone());
             notify::spawn(app.handle().clone());
             Ok(())

@@ -171,6 +171,33 @@ impl Default for NotificationSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct VoiceSettings {
+    pub enabled: bool,
+    /// Atajo "mantener para hablar" (formato de global-shortcut).
+    pub shortcut: String,
+    /// Escucha local de "oye Nala" (reconocimiento de Windows, sin internet).
+    pub wake_word: bool,
+}
+
+impl Default for VoiceSettings {
+    fn default() -> Self {
+        Self { enabled: true, shortcut: "Ctrl+Space".into(), wake_word: true }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RemoteSettings {
+    /// Control desde el móvil (red local). Apagado por defecto.
+    pub enabled: bool,
+    pub token: String,
+}
+
+/// Atajos de voz que ofrece Ajustes (Ctrl+Espacio choca con VS Code y el IME).
+pub const VOICE_SHORTCUTS: [&str; 3] = ["Ctrl+Space", "Ctrl+Shift+Space", "Ctrl+Alt+KeyV"];
+
 pub const WIDGET_KINDS: [&str; 10] = ["battery", "water", "tasks", "week", "prayer", "focus", "clocks", "moon", "countdown", "sky"];
 pub const COUNTDOWN_TARGETS: [&str; 6] = ["newYear", "christmas", "ramadan", "eidFitr", "eidAdha", "custom"];
 
@@ -400,6 +427,8 @@ pub struct Settings {
     /// Última versión cuyas novedades se vieron (vacía = primera instalación).
     pub last_seen_version: String,
     pub notifications: NotificationSettings,
+    pub voice: VoiceSettings,
+    pub remote: RemoteSettings,
 }
 
 impl Default for Settings {
@@ -441,6 +470,8 @@ impl Default for Settings {
             widgets: WidgetSettings::default(),
             last_seen_version: String::new(),
             notifications: NotificationSettings::default(),
+            voice: VoiceSettings::default(),
+            remote: RemoteSettings::default(),
         }
     }
 }
@@ -464,6 +495,9 @@ fn is_hex_color(s: &str) -> bool {
 
 /// Aplica los límites de cada ajuste.
 pub fn sanitize(mut s: Settings) -> Settings {
+    if !VOICE_SHORTCUTS.contains(&s.voice.shortcut.as_str()) {
+        s.voice.shortcut = VoiceSettings::default().shortcut;
+    }
     s.mascot.idle_minutes = s.mascot.idle_minutes.clamp(1, 10);
     s.animation_speed = if s.animation_speed.is_finite() {
         s.animation_speed.clamp(0.5, 2.0)
@@ -616,6 +650,7 @@ pub fn set_settings(
     let _ = app.emit("nala://settings", &s);
     crate::notch::place(&app);
     crate::notch::refresh_glass(&app);
+    crate::voice::apply(&app);
     Ok(s)
 }
 
@@ -624,6 +659,31 @@ mod tests {
     use super::*;
     use std::fs;
     use tempfile::tempdir;
+
+    #[test]
+    fn voice_defaults() {
+        let v = Settings::default().voice;
+        assert!(v.enabled);
+        assert_eq!(v.shortcut, "Ctrl+Space");
+        assert!(v.wake_word);
+    }
+
+    #[test]
+    fn unknown_voice_shortcut_falls_back_to_default() {
+        let mut s = Settings::default();
+        s.voice.shortcut = "Alt+F4".into();
+        assert_eq!(sanitize(s).voice.shortcut, "Ctrl+Space");
+        let mut s = Settings::default();
+        s.voice.shortcut = "Ctrl+Alt+KeyV".into();
+        assert_eq!(sanitize(s).voice.shortcut, "Ctrl+Alt+KeyV");
+    }
+
+    #[test]
+    fn remote_is_off_by_default() {
+        let r = Settings::default().remote;
+        assert!(!r.enabled);
+        assert_eq!(r.token, "");
+    }
 
     #[test]
     fn defaults_when_missing() {

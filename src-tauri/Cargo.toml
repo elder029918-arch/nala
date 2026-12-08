@@ -24,6 +24,7 @@ ureq = { version = "3", features = ["json"] }
 chrono = "0.4"
 chrono-tz = "0.10"
 tauri-plugin-updater = "2"
+cpal = "0.16"
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"

@@ -155,6 +155,10 @@ export interface Settings {
   /** Última versión cuyas novedades se vieron (vacía = primera instalación). */
   lastSeenVersion: string;
   notifications: { enabled: boolean; preview: boolean };
+  /** Hablar con Nala: atajo de mantener pulsado y "oye Nala" local. */
+  voice: { enabled: boolean; shortcut: string; wakeWord: boolean };
+  /** Control desde el móvil en la red local (apagado por defecto). */
+  remote: { enabled: boolean; token: string };
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -227,6 +231,8 @@ export const defaultSettings: Settings = {
   },
   lastSeenVersion: '',
   notifications: { enabled: true, preview: true },
+  voice: { enabled: true, shortcut: 'Ctrl+Space', wakeWord: true },
+  remote: { enabled: false, token: '' },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

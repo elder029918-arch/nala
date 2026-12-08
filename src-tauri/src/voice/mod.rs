@@ -1,0 +1,175 @@
+//! Voz: Ctrl+Espacio (mantener) u "oye Nala", Groq Whisper con internet y Windows sin él.
+//! El audio y lo transcrito solo viven en memoria: nunca se escriben a disco ni a logs.
+pub mod audio;
+pub mod capture;
+pub mod stt;
+
+use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// Grabaciones más cortas se descartan sin enviarlas (pulsación accidental).
+pub const MIN_MS: u64 = 300;
+/// Tope de una grabación.
+pub const MAX_SECS: u64 = 15;
+
+/// ¿Dura lo suficiente una grabación de `samples` muestras a 16 kHz?
+pub fn long_enough(samples: usize) -> bool {
+    (samples as u64) * 1000 >= MIN_MS * audio::RATE as u64
+}
+
+/// Evento `nala://voice` para el notch.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct VoiceEvent {
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub level: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
+}
+
+impl VoiceEvent {
+    pub fn listening(level: f32) -> Self {
+        Self { state: "listening", level: Some(level), text: None, result: None }
+    }
+    pub fn thinking(text: Option<String>) -> Self {
+        Self { state: "thinking", level: None, text, result: None }
+    }
+    pub fn done(text: String, result: String) -> Self {
+        Self { state: "done", level: None, text: Some(text), result: Some(result) }
+    }
+    pub fn error(result: &str) -> Self {
+        Self { state: "error", level: None, text: None, result: Some(result.into()) }
+    }
+    /// Grabación descartada (demasiado corta): el notch vuelve a su estado.
+    pub fn idle() -> Self {
+        Self { state: "idle", level: None, text: None, result: None }
+    }
+}
+
+/// ¿Hay una grabación en curso? (también pausa la escucha de "oye Nala").
+static BUSY: AtomicBool = AtomicBool::new(false);
+/// Señal de parada de la grabación actual.
+static STOP: Mutex<Option<Arc<AtomicBool>>> = Mutex::new(None);
+/// Atajo registrado ahora mismo (para quitarlo al cambiar el ajuste).
+static CURRENT: Mutex<Option<String>> = Mutex::new(None);
+
+pub fn busy() -> bool {
+    BUSY.load(Ordering::Relaxed)
+}
+
+fn emit(app: &AppHandle, ev: VoiceEvent) {
+    let _ = app.emit("nala://voice", ev);
+}
+
+/// Empieza a grabar (si no hay otra grabación). `end_on_silence`: para "oye Nala",
+/// que no tiene tecla que soltar.
+pub fn begin(app: &AppHandle, end_on_silence: bool) {
+    if BUSY.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    *STOP.lock().unwrap() = Some(stop.clone());
+    let app = app.clone();
+    std::thread::spawn(move || {
+        session(&app, &stop, end_on_silence);
+        *STOP.lock().unwrap() = None;
+        BUSY.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Se soltó la tecla: termina la grabación en curso.
+pub fn end() {
+    if let Some(stop) = STOP.lock().unwrap().as_ref() {
+        stop.store(true, Ordering::Relaxed);
+    }
+}
+
+fn session(app: &AppHandle, stop: &AtomicBool, end_on_silence: bool) {
+    emit(app, VoiceEvent::listening(0.0));
+    let rec = capture::record(stop, end_on_silence, Duration::from_secs(MAX_SECS), |lv| {
+        emit(app, VoiceEvent::listening(lv))
+    });
+    let pcm = match rec {
+        Ok(p) => p,
+        Err(msg) => return emit(app, VoiceEvent::error(msg)),
+    };
+    if !long_enough(pcm.len()) {
+        return emit(app, VoiceEvent::idle());
+    }
+    emit(app, VoiceEvent::thinking(None));
+    let Some(key) = crate::ai::key::load(&crate::settings::data_dir()) else {
+        return emit(app, VoiceEvent::error(crate::ai::provider::AiError::NoKey.message()));
+    };
+    let wav = audio::wav_bytes(&pcm, audio::RATE);
+    drop(pcm);
+    match stt::transcribe(crate::ai::groq::BASE, &key, wav) {
+        Ok(text) if text.trim().is_empty() => emit(app, VoiceEvent::error("No te entendí")),
+        Ok(text) => act(app, text),
+        Err(e) => emit(app, VoiceEvent::error(e.message())),
+    }
+}
+
+/// Ejecuta lo entendido y lo cuenta en el notch.
+pub fn act(app: &AppHandle, text: String) {
+    emit(app, VoiceEvent::thinking(Some(text.clone())));
+    let out = crate::assistant::actions::run_text(app, &text);
+    if out.ok {
+        emit(app, VoiceEvent::done(text, out.text));
+    } else {
+        emit(app, VoiceEvent { state: "error", level: None, text: Some(text), result: Some(out.text) });
+    }
+}
+
+/// Registra (o cambia, o quita) el atajo de mantener para hablar según los ajustes.
+pub fn apply(app: &AppHandle) {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+    let v = app.state::<crate::settings::SettingsState>().0.lock().unwrap().voice.clone();
+    let wanted = v.enabled.then(|| v.shortcut.clone());
+    let mut current = CURRENT.lock().unwrap();
+    if *current == wanted {
+        return;
+    }
+    if let Some(old) = current.take() {
+        let _ = app.global_shortcut().unregister(old.as_str());
+    }
+    if let Some(sc) = wanted {
+        let ok = app.global_shortcut().on_shortcut(sc.as_str(), |app, _sc, ev| match ev.state {
+            ShortcutState::Pressed => begin(app, false),
+            ShortcutState::Released => end(),
+        });
+        if ok.is_ok() {
+            *current = Some(sc);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn under_300_ms_is_discarded() {
+        assert!(!long_enough(4_799));
+        assert!(long_enough(4_800));
+    }
+
+    #[test]
+    fn listening_event_carries_only_state_and_level() {
+        let v = serde_json::to_value(VoiceEvent::listening(0.5)).unwrap();
+        assert_eq!(v, serde_json::json!({ "state": "listening", "level": 0.5 }));
+    }
+
+    #[test]
+    fn done_event_has_text_and_result() {
+        let v = serde_json::to_value(VoiceEvent::done("abre spotify".into(), "Abriendo Spotify".into())).unwrap();
+        assert_eq!(v["state"], "done");
+        assert_eq!(v["text"], "abre spotify");
+        assert_eq!(v["result"], "Abriendo Spotify");
+        assert!(v.get("level").is_none());
+    }
+}

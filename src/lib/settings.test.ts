@@ -23,6 +23,8 @@ it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widge
 it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa', () => {
   expect(defaultSettings.lastSeenVersion).toBe('');
   expect(defaultSettings.notifications).toEqual({ enabled: true, preview: true });
+  expect(defaultSettings.voice).toEqual({ enabled: true, shortcut: 'Ctrl+Space', wakeWord: true });
+  expect(defaultSettings.remote).toEqual({ enabled: false, token: '' });
 });
 
 it('fase 7: la página Hoy va después de Inicio', () => {
