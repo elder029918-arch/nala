@@ -81,8 +81,8 @@
   .days.week .day { height: 40px; }
   .day.out { opacity: 0.3; }
   .day.today { background: rgba(255,255,255,0.15); font-weight: 700; }
-  .day.sel { outline: 1px solid #9ec5ff; }
-  .day i { position: absolute; bottom: 1px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: #9ec5ff; }
+  .day.sel { outline: 1px solid var(--accent); }
+  .day i { position: absolute; bottom: 1px; left: 50%; width: 3px; height: 3px; margin-left: -1.5px; border-radius: 50%; background: var(--accent); }
   .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
   .when { font-weight: 600; text-transform: capitalize; }
   .ev { background: rgba(255,255,255,0.07); border-radius: 6px; padding: 3px 6px; }

@@ -47,7 +47,7 @@
   .weather { display: flex; align-items: center; gap: 16px; height: 100%; padding-bottom: 10px; box-sizing: border-box; }
   .now { display: flex; align-items: center; gap: 8px; }
   .icon { font-size: 40px; }
-  .temp { font-size: 30px; font-weight: 600; line-height: 1; }
+  .temp { font-size: 36px; font-weight: 700; line-height: 1; }
   .text { font-size: 12px; opacity: 0.75; }
   .meta { flex: 1; display: flex; flex-direction: column; gap: 3px; font-size: 11px; opacity: 0.8; }
   .place { font-size: 14px; font-weight: 600; opacity: 1; }

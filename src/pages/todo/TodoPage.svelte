@@ -81,7 +81,7 @@
   li { display: flex; align-items: center; gap: 8px; padding: 3px 4px; border-radius: 6px; }
   li:hover { background: rgba(255,255,255,0.06); }
   li.done .text { text-decoration: line-through; opacity: 0.5; }
-  li input[type='checkbox'] { accent-color: #9ef0b0; margin: 0; }
+  li input[type='checkbox'] { accent-color: var(--accent); margin: 0; }
   .text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .edit { flex: 1; padding: 2px 6px; }
   .time { opacity: 0.6; font-variant-numeric: tabular-nums; }
@@ -90,6 +90,6 @@
   .empty { opacity: 0.5; justify-content: center; }
   .events { display: flex; gap: 6px; align-items: center; overflow: hidden; white-space: nowrap; font-size: 11px; }
   .events .label { opacity: 0.6; }
-  .events .ev { background: rgba(158,197,255,0.15); border-radius: 6px; padding: 1px 6px; }
+  .events .ev { background: color-mix(in srgb, var(--accent) 15%, transparent); border-radius: 6px; padding: 1px 6px; }
   .count { font-size: 11px; opacity: 0.6; text-align: right; }
 </style>

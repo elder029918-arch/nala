@@ -39,11 +39,11 @@
 <style>
   .prayer { display: flex; align-items: center; gap: 18px; height: 100%; padding-bottom: 10px; box-sizing: border-box; }
   .next { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-  .name { font-size: 26px; font-weight: 600; }
+  .name { font-size: 28px; font-weight: 700; }
   .at { font-size: 13px; opacity: 0.85; }
   small { font-size: 10px; opacity: 0.6; }
   .list { display: grid; grid-template-columns: repeat(2, auto); gap: 2px 16px; font-size: 12px; }
   .row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 6px; border-radius: 6px; }
-  .row.active { background: rgba(124,200,255,0.25); font-weight: 600; }
+  .row.active { background: color-mix(in srgb, var(--accent) 25%, transparent); font-weight: 600; }
   .row.dim { opacity: 0.55; }
 </style>

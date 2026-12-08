@@ -51,11 +51,11 @@
 <style>
   .pomo { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 4px; padding-bottom: 8px; box-sizing: border-box; }
   .phase { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; }
-  .time { font-size: 42px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .time { font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
   .break .time { color: #9ef0b0; }
   .dots { display: flex; gap: 6px; margin: 4px 0; }
   .dots span { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,0.2); }
-  .dots span.done { background: #ff8a7a; }
+  .dots span.done { background: var(--accent); }
   .buttons { display: flex; gap: 8px; }
   button { background: rgba(255,255,255,0.12); color: #fff; border: 0; border-radius: 14px; padding: 5px 14px; font: inherit; font-size: 12px; cursor: pointer; }
   button.main { background: #fff; color: #111; font-weight: 600; }

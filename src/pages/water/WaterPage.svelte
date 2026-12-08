@@ -49,19 +49,19 @@
 <style>
   .water { display: flex; align-items: center; gap: 16px; height: 100%; padding-bottom: 10px; box-sizing: border-box; }
   .glass { position: relative; width: 52px; height: 92px; border: 2px solid rgba(255,255,255,0.5); border-top: 0; border-radius: 0 0 12px 12px; overflow: hidden; display: grid; place-items: center; }
-  .fill { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(#7cc8ff, #3f8cff); transition: height 0.4s ease; }
+  .fill { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(var(--accent), var(--accent)); transition: height 0.4s ease; }
   .glass span { position: relative; font-size: 12px; font-weight: 600; }
   .main { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-  .amount { font-size: 22px; font-weight: 600; }
+  .amount { font-size: 30px; font-weight: 700; }
   .next { font-size: 11px; opacity: 0.6; }
   .buttons { display: flex; gap: 6px; }
   button { background: rgba(255,255,255,0.12); color: #fff; border: 0; border-radius: 12px; padding: 5px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-  button.primary { background: #3f8cff; }
+  button.primary { background: var(--accent); }
   .week { width: 150px; display: flex; flex-direction: column; gap: 4px; }
   .bars { display: flex; align-items: flex-end; gap: 5px; height: 70px; }
   .bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
-  .b { width: 100%; min-height: 2px; background: rgba(124,200,255,0.6); border-radius: 3px; }
-  .b.goal { background: #7cc8ff; }
+  .b { width: 100%; min-height: 2px; background: color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 3px; }
+  .b.goal { background: var(--accent); }
   small { font-size: 9px; opacity: 0.6; }
   .best { font-size: 10px; opacity: 0.6; }
 </style>

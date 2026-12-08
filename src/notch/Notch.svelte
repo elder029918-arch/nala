@@ -33,11 +33,12 @@
   import { notchHidden } from './hideState';
   import { mascotReacting } from '../mascot/visible';
   import { hitArea } from './hitRect';
+  import { PAGE_ACCENT } from '../pages/meta';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
   const MINIMAL = { w: 140, h: 28, r: 14 };
-  const OPEN = { w: 560, h: 180, r: 28 };
+  const OPEN = { w: 560, h: 196, r: 32 };
   const MUSIC = { w: 240, h: 34, r: 17 };
   const LYRIC = { w: 360, h: 34, r: 17 };
   const TOAST = { w: 300, h: 34, r: 17 };
@@ -197,7 +198,7 @@
     oncontextmenu={openSettings}
   >
     {#if open}
-      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" onwheel={onWheel}>
+      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" style:--accent={PAGE_ACCENT[page?.id ?? ''] ?? '#ffffff'} onwheel={onWheel}>
         {#if toast}<ToastPill {toast} strip />{/if}
         {#if $ocr}
           <OcrCard />
@@ -208,7 +209,7 @@
         {:else if card === 'news'}
           <NewsCard />
         {:else}
-          {#if page}<page.component />{/if}
+          {#if page}<span class="page-title">{page.title}</span><page.component />{/if}
         {/if}
         {#if allPages.length > 1 && !$ocr}
           <button class="arrow l" aria-label="Página anterior" disabled={pageIndex === 0} onclick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
@@ -268,12 +269,13 @@
   .eq i:nth-child(3) { animation-delay: -0.6s; }
   .eq.paused i { animation: none; height: 3px; opacity: 0.5; }
   @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
-  .content { position: relative; height: 100%; padding: 14px 40px; box-sizing: border-box; animation: appear var(--dur) ease both; }
+  .content { position: relative; height: 100%; padding: 30px 40px 14px; box-sizing: border-box; animation: appear var(--dur) ease both; }
   .content.blur { animation-name: appear-blur; }
   .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
   .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,0.35); cursor: pointer; transition: width 0.2s ease; }
   .dot { position: relative; }
   .dot.active { background: #fff; width: 16px; }
+  .page-title { position: absolute; top: 9px; left: 40px; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.01em; }
   .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #1c1c1f; color: #ddd; font-size: 17px; line-height: 1; cursor: pointer; z-index: 2; display: flex; align-items: center; justify-content: center; }
   .arrow:hover:not(:disabled) { background: #2c2c30; color: #fff; }
   .arrow:disabled { opacity: 0.3; cursor: default; }
