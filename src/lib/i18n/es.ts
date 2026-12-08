@@ -42,6 +42,12 @@ export const es = {
   pomoResume: 'Reanudar',
   pomoStop: 'Parar',
   pomoToday: 'Foco de hoy: {time}',
+  todoPlaceholder: 'Nueva tarea…',
+  todoStart: 'Hora de inicio',
+  todoEnd: 'Hora de fin',
+  todoDelete: 'Borrar',
+  todoEmpty: 'Nada pendiente hoy',
+  todoDoneToday: 'Hechas hoy: {n}',
 } as const;
 
 export type TextKey = keyof typeof es;

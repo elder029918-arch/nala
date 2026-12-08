@@ -11,6 +11,7 @@
   import LyricPill from './LyricPill.svelte';
   import ToastPill from './ToastPill.svelte';
   import { toasts } from './toastStore';
+  import { typing } from './typing';
   import { compactMode } from './compactMode';
   import { media } from '../lib/media';
   import { lyricLines, currentLine } from '../lib/lyrics';
@@ -53,7 +54,21 @@
   let shape = $derived(open ? OPEN : toast ? TOAST : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
 
+  let hovered = false;
+
+  // Al terminar de escribir con el ratón fuera, el notch se cierra como de costumbre.
+  $effect(() => {
+    if (!$typing && open && !hovered && $settings.openOn === 'hover') {
+      clearTimeout(timer);
+      timer = setTimeout(() => (open = false), CLOSE_DELAY_MS);
+    }
+  });
+
   function handle(ev: OpenEvent): void {
+    if (ev === 'enter') hovered = true;
+    if (ev === 'leave') hovered = false;
+    // Mientras se escribe, el notch no se cierra.
+    if ($typing && ev !== 'enter') return;
     clearTimeout(timer);
     const mode = $settings.openOn;
     const target = nextOpen(open, ev, mode);

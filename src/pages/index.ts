@@ -4,7 +4,9 @@ import { PAGE_META } from './meta';
 import HomePage from './home/HomePage.svelte';
 import MusicPage from './music/MusicPage.svelte';
 import PomodoroPage from './pomodoro/PomodoroPage.svelte';
+import TodoPage from './todo/TodoPage.svelte';
 
 registerPage({ id: 'home', ...PAGE_META.home, component: HomePage });
 registerPage({ id: 'music', ...PAGE_META.music, component: MusicPage });
 registerPage({ id: 'pomodoro', ...PAGE_META.pomodoro, component: PomodoroPage });
+registerPage({ id: 'todo', ...PAGE_META.todo, component: TodoPage });

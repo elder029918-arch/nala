@@ -47,6 +47,24 @@ pub fn make_no_activate(raw_hwnd: isize) {
     }
 }
 
+/// Permite (o vuelve a impedir) que la ventana reciba el foco del teclado para escribir.
+pub fn set_activatable(raw_hwnd: isize, on: bool) {
+    use windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
+    let hwnd = HWND(raw_hwnd as *mut core::ffi::c_void);
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let style = if on {
+            style & !(WS_EX_NOACTIVATE.0 as isize)
+        } else {
+            style | WS_EX_NOACTIVATE.0 as isize
+        };
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style);
+        if on {
+            let _ = SetForegroundWindow(hwnd);
+        }
+    }
+}
+
 /// Estado de energía crudo: (ACLineStatus, BatteryFlag, BatteryLifePercent, SystemStatusFlag).
 pub fn power_status() -> Option<(u8, u8, u8, u8)> {
     use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};

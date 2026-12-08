@@ -34,6 +34,7 @@ pub fn run() {
             settings::get_settings,
             settings::set_settings,
             notch::set_hit_rect,
+            notch::notch_keyboard,
             notch::list_monitors_cmd,
             notch::get_glass_mode,
             battery::get_power,

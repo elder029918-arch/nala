@@ -97,6 +97,19 @@ fn apply_no_activate(win: &WebviewWindow) {
     let _ = win;
 }
 
+/// Modo teclado: el notch admite el foco mientras se escribe en un campo (tareas, chat).
+#[tauri::command]
+pub fn notch_keyboard(app: AppHandle, on: bool) {
+    let Some(win) = notch_window(&app) else { return };
+    #[cfg(windows)]
+    if let Ok(hwnd) = win.hwnd() {
+        win32::set_activatable(hwnd.0 as isize, on);
+    }
+    if on {
+        let _ = win.set_focus();
+    }
+}
+
 #[tauri::command]
 pub fn set_hit_rect(state: tauri::State<'_, NotchState>, x: f64, y: f64, w: f64, h: f64) {
     *state.hit.lock().unwrap() = HitCss { x, y, w, h };
