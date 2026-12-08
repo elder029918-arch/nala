@@ -67,6 +67,9 @@
 <Row label="Ocultar en pantalla completa" hint="Juegos, vídeos y presentaciones">
   <input type="checkbox" bind:checked={form.s.hideInFullscreen} onchange={save} />
 </Row>
+<Row label="Ocultar el notch cuando no lo uso" hint="Se despliega al pasar el ratón por el borde de arriba; la música, la mascota y los avisos se siguen viendo">
+  <input type="checkbox" bind:checked={form.s.hideWhenIdle} onchange={save} />
+</Row>
 <Row label="Abrir el notch">
   <select bind:value={form.s.openOn} onchange={save}>
     <option value="hover">Al pasar el ratón</option>
@@ -79,12 +82,14 @@
 <Row label="Desenfoque de movimiento" hint="El contenido se enfoca al abrir">
   <input type="checkbox" bind:checked={form.s.motionBlur} onchange={save} />
 </Row>
-<Row label="Vidrio" hint="Píldora translúcida si Windows lo permite">
+<Row label="Fondo de vidrio" hint="Translúcido si Windows lo permite; apagado, negro puro">
   <input type="checkbox" bind:checked={form.s.glass} onchange={save} />
 </Row>
-<Row label="Tinte">
-  <input type="color" bind:value={form.s.glassTint} onchange={save} />
-</Row>
+{#if form.s.glass}
+  <Row label="Tinte del vidrio">
+    <input type="color" bind:value={form.s.glassTint} onchange={save} />
+  </Row>
+{/if}
 <Row label="Anillo junto al reloj">
   <select bind:value={form.s.ring} onchange={save}>
     <option value="battery">Batería</option>

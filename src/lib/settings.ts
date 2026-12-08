@@ -128,6 +128,7 @@ export interface Settings {
   monitorId: string | null;
   hideInFullscreen: boolean;
   openOn: OpenOn;
+  hideWhenIdle: boolean;
   animationSpeed: number;
   motionBlur: boolean;
   glass: boolean;
@@ -184,7 +185,7 @@ export const defaultHudSettings: HudSettings = {
 };
 
 export const defaultSettings: Settings = {
-  version: 1,
+  version: 2,
   userName: 'Elder',
   startWithWindows: false,
   autostartPrompted: false,
@@ -194,9 +195,10 @@ export const defaultSettings: Settings = {
   monitorId: null,
   hideInFullscreen: true,
   openOn: 'hover',
+  hideWhenIdle: false,
   animationSpeed: 1.0,
   motionBlur: false,
-  glass: true,
+  glass: false,
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },

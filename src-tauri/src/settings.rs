@@ -372,6 +372,8 @@ pub struct Settings {
     pub monitor_id: Option<String>,
     pub hide_in_fullscreen: bool,
     pub open_on: OpenOn,
+    /// Fase 8: el notch vacío no se ve; una franja arriba lo despliega.
+    pub hide_when_idle: bool,
     pub animation_speed: f64,
     pub motion_blur: bool,
     pub glass: bool,
@@ -403,7 +405,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            version: 1,
+            version: SETTINGS_VERSION,
             user_name: "Elder".into(),
             start_with_windows: false,
             autostart_prompted: false,
@@ -413,9 +415,10 @@ impl Default for Settings {
             monitor_id: None,
             hide_in_fullscreen: true,
             open_on: OpenOn::Hover,
+            hide_when_idle: false,
             animation_speed: 1.0,
             motion_blur: false,
-            glass: true,
+            glass: false,
             glass_tint: DEFAULT_TINT.into(),
             ring: Ring::Battery,
             mascot: MascotSettings::default(),
@@ -440,6 +443,19 @@ impl Default for Settings {
             notifications: NotificationSettings::default(),
         }
     }
+}
+
+/// Versión actual del archivo de ajustes.
+pub const SETTINGS_VERSION: u32 = 2;
+
+/// Cambios de una sola vez al cargar un archivo de una versión anterior.
+pub fn migrate(mut s: Settings) -> Settings {
+    if s.version < 2 {
+        // 0.8.0: el aspecto por defecto pasa a ser negro; el vidrio queda como opción.
+        s.glass = false;
+    }
+    s.version = SETTINGS_VERSION;
+    s
 }
 
 fn is_hex_color(s: &str) -> bool {
@@ -539,7 +555,7 @@ pub fn load_from(dir: &Path) -> Settings {
     // El Bloc de notas puede guardar con BOM UTF-8; no es un archivo corrupto.
     let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
     match serde_json::from_str::<Settings>(text) {
-        Ok(s) => sanitize(s),
+        Ok(s) => sanitize(migrate(s)),
         Err(_) => {
             let bak = dir.join(format!("{FILE}.bak"));
             let _ = fs::remove_file(&bak);
@@ -639,6 +655,27 @@ mod tests {
         let s = load_from(d.path());
         assert_eq!(s.user_name, "Ana");
         assert_eq!(s.mascot.idle_minutes, 2);
+    }
+
+    #[test]
+    fn v1_with_glass_is_migrated_to_black_once() {
+        let d = tempdir().unwrap();
+        fs::write(d.path().join("settings.json"), r#"{"version":1,"glass":true}"#).unwrap();
+        let s = load_from(d.path());
+        assert!(!s.glass);
+        assert_eq!(s.version, 2);
+    }
+
+    #[test]
+    fn v2_keeps_glass_if_the_user_turned_it_on() {
+        let d = tempdir().unwrap();
+        fs::write(d.path().join("settings.json"), r#"{"version":2,"glass":true}"#).unwrap();
+        assert!(load_from(d.path()).glass);
+    }
+
+    #[test]
+    fn hide_when_idle_defaults_off() {
+        assert!(!Settings::default().hide_when_idle);
     }
 
     #[test]

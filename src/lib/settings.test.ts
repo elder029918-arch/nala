@@ -29,3 +29,9 @@ it('fase 7: la página Hoy va después de Inicio', () => {
   const ids = defaultSettings.pages.map((p) => p.id);
   expect(ids.slice(-2)).toEqual(['home', 'today']);
 });
+
+it('fase 8: ajustes v2, negro por defecto y ocultar apagado', () => {
+  expect(defaultSettings.version).toBe(2);
+  expect(defaultSettings.glass).toBe(false);
+  expect(defaultSettings.hideWhenIdle).toBe(false);
+});
