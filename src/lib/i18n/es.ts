@@ -33,6 +33,15 @@ export const es = {
   alertPlugged: 'Cargador conectado',
   alertUnplugged: 'Cargador desconectado',
   alertFull: 'Batería llena',
+  pomoReady: 'Listo para enfocarte',
+  pomoFocus: 'Foco',
+  pomoShort: 'Descanso corto',
+  pomoLong: 'Descanso largo',
+  pomoStart: 'Empezar',
+  pomoPause: 'Pausar',
+  pomoResume: 'Reanudar',
+  pomoStop: 'Parar',
+  pomoToday: 'Foco de hoy: {time}',
 } as const;
 
 export type TextKey = keyof typeof es;
