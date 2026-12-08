@@ -16,3 +16,6 @@ src-tauri/gen/
 .env*
 release/
 src-tauri/packaging/Nala.msix
+
+# Bocetos y notas de trabajo locales
+.superpowers/
