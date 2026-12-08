@@ -8,6 +8,10 @@
   import { pages } from '../pages/registry';
   import { orderedPages } from '../pages/order';
   import StartupCard from './StartupCard.svelte';
+  import LyricPill from './LyricPill.svelte';
+  import { compactMode } from './compactMode';
+  import { media } from '../lib/media';
+  import { lyricLines, currentLine } from '../lib/lyrics';
   import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
 
@@ -15,6 +19,8 @@
   const CLOSED = { w: 200, h: 34, r: 17 };
   const MINIMAL = { w: 140, h: 28, r: 14 };
   const OPEN = { w: 560, h: 180, r: 28 };
+  const MUSIC = { w: 240, h: 34, r: 17 };
+  const LYRIC = { w: 360, h: 34, r: 17 };
   const BASE_DURATION_MS = 280;
 
   import type { Snippet } from 'svelte';
@@ -30,8 +36,17 @@
 
   let scale = $derived(SIZE_SCALE[$settings.notchSize]);
   let durationMs = $derived(BASE_DURATION_MS / $settings.animationSpeed);
-  // En fase 1 nunca suena nada, así que el notch mínimo aplica siempre que esté activado.
-  let shape = $derived(open ? OPEN : $settings.minimalNotch ? MINIMAL : CLOSED);
+  let mode = $derived(
+    compactMode({
+      media: $media,
+      minimalNotch: $settings.minimalNotch,
+      lyricsPill: $settings.music.lyrics && $settings.music.lyricsPill,
+      hasLyricLine: $currentLine >= 0 && !!$lyricLines[$currentLine]?.text,
+      musicEnabled: $settings.music.enabled,
+    }),
+  );
+  const SHAPES = { minimal: MINIMAL, clock: CLOSED, music: MUSIC, lyric: LYRIC };
+  let shape = $derived(open ? OPEN : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
 
   function handle(ev: OpenEvent): void {
@@ -89,9 +104,17 @@
       </div>
     {:else}
       <div class="compact" style:font-size="{12 * scale}px">
-        {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
-        {#if $settings.ring === 'battery' && $power.hasBattery && !$settings.minimalNotch}
-          <StatusRing value={$power.percent} charging={$power.ac === true} size={14 * scale} />
+        {#if mode === 'lyric'}
+          <LyricPill />
+        {:else}
+          {#if mode === 'music' && $media}
+            {#if $media.art}<img class="mini-art" src={$media.art} alt="" style:width="{20 * scale}px" style:height="{20 * scale}px" />{/if}
+            <span class="eq" class:paused={!$media.playing}><i></i><i></i><i></i></span>
+          {/if}
+          {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
+          {#if $settings.ring === 'battery' && $power.hasBattery && mode !== 'minimal'}
+            <StatusRing value={$power.percent} charging={$power.ac === true} size={14 * scale} />
+          {/if}
         {/if}
       </div>
     {/if}
@@ -106,6 +129,13 @@
     height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;
     font-weight: 600; font-variant-numeric: tabular-nums; opacity: 0.92;
   }
+  .mini-art { border-radius: 5px; object-fit: cover; }
+  .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+  .eq i { width: 3px; background: #9ef0b0; border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay: -0.3s; }
+  .eq i:nth-child(3) { animation-delay: -0.6s; }
+  .eq.paused i { animation: none; height: 3px; opacity: 0.5; }
+  @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
   .content { height: 100%; padding: 14px 20px; box-sizing: border-box; animation: appear var(--dur) ease both; }
   .content.blur { animation-name: appear-blur; }
   .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }

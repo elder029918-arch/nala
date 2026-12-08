@@ -4,12 +4,14 @@
   import NotchSection from './sections/NotchSection.svelte';
   import MascotSection from './sections/MascotSection.svelte';
   import PagesSection from './sections/PagesSection.svelte';
+  import MusicSection from './sections/MusicSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
     { id: 'general', label: 'General', component: General },
     { id: 'notch', label: 'Notch', component: NotchSection },
     { id: 'pages', label: 'Páginas', component: PagesSection },
+    { id: 'music', label: 'Música y letras', component: MusicSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
   ];
   let active = $state('general');

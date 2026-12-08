@@ -13,6 +13,11 @@ export const es = {
   mascotCharge: '¡Energía!',
   mascotDischarge: '¡Uy, a batería!',
   mascotFull: 'Puedes desconectar',
+  musicNothing: 'No suena nada',
+  musicNoLyrics: 'Sin letra',
+  musicPrevious: 'Anterior',
+  musicPlayPause: 'Reproducir o pausar',
+  musicNext: 'Siguiente',
 } as const;
 
 export type TextKey = keyof typeof es;
