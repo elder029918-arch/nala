@@ -10,6 +10,12 @@ use std::thread;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// Inicializa COM/WinRT (multihilo) en el hilo actual.
+pub fn init_com_thread() {
+    #[cfg(windows)]
+    win::init_thread();
+}
+
 /// Último estado leído (para `get_media` al cargar la ventana).
 #[derive(Default)]
 pub struct MediaHolder(pub Mutex<Option<MediaState>>);
@@ -65,4 +71,11 @@ pub fn spawn(app: AppHandle) {
     });
     #[cfg(not(windows))]
     let _ = app;
+}
+
+/// Lectura única (para la sonda manual de `hud`).
+#[cfg(all(test, windows))]
+pub fn probe_read() -> Option<(String, String, bool, u64, Option<usize>)> {
+    let m = win::manager().ok()?;
+    win::read(&m, None).map(|s| (s.app, s.title, s.playing, s.duration_ms, s.art.map(|a| a.len())))
 }

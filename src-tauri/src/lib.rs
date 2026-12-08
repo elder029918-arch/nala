@@ -1,4 +1,6 @@
+mod alerts;
 mod battery;
+mod hud;
 mod lyrics;
 mod media;
 mod notch;
@@ -47,6 +49,7 @@ pub fn run() {
             presence::spawn(app.handle().clone());
             battery::spawn(app.handle().clone());
             media::spawn(app.handle().clone());
+            hud::spawn(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())
