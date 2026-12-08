@@ -5,14 +5,25 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-/// Nombres permitidos (evita escribir fuera de la carpeta de datos).
+/// Nombres que el frontend puede leer y escribir (evita escribir fuera de la carpeta de datos).
 pub const NAMES: [&str; 5] = ["todos", "water", "pomodoro", "calendar", "shelf"];
+/// Nombres que solo usa Rust (el frontend no puede tocarlos).
+pub const INTERNAL: [&str; 1] = ["clipboard"];
+
+fn invalid(name: &str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidInput, format!("nombre de datos no válido: {name}"))
+}
+
+/// Para los comandos del frontend: solo `NAMES`.
+fn public(name: &str) -> io::Result<&str> {
+    if NAMES.contains(&name) { Ok(name) } else { Err(invalid(name)) }
+}
 
 fn file(dir: &Path, name: &str) -> io::Result<PathBuf> {
-    if NAMES.contains(&name) {
+    if NAMES.contains(&name) || INTERNAL.contains(&name) {
         Ok(dir.join(format!("{name}.json")))
     } else {
-        Err(io::Error::new(io::ErrorKind::InvalidInput, format!("nombre de datos no válido: {name}")))
+        Err(invalid(name))
     }
 }
 
@@ -67,17 +78,17 @@ fn data_dir() -> PathBuf {
 
 #[tauri::command]
 pub fn load_data(name: String) -> Result<Value, String> {
-    load(&data_dir(), &name).map_err(|e| e.to_string())
+    public(&name).and_then(|n| load(&data_dir(), n)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn backup_data(name: String) -> Result<(), String> {
-    backup(&data_dir(), &name).map_err(|e| e.to_string())
+    public(&name).and_then(|n| backup(&data_dir(), n)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 pub fn save_data(name: String, value: Value) -> Result<(), String> {
-    save(&data_dir(), &name, &value).map_err(|e| e.to_string())
+    public(&name).and_then(|n| save(&data_dir(), n, &value)).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -126,6 +137,12 @@ mod tests {
         assert_eq!(fs::read_to_string(d.path().join("water.json.bak")).unwrap(), r#"{"v":2}"#);
         assert!(d.path().join("water.json").exists());
         assert!(backup(d.path(), "../x").is_err());
+    }
+
+    #[test]
+    fn internal_names_not_reachable_from_commands() {
+        assert!(public("clipboard").is_err());
+        assert!(public("todos").is_ok());
     }
 
     #[test]

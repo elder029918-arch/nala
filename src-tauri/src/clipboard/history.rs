@@ -55,3 +55,23 @@ mod tests {
         assert_eq!(v.last().unwrap().text, "t1");
     }
 }
+
+/// Texto UTF-16 hasta el primer NUL, sin pasar del final del bloque (puede no tener NUL).
+pub fn wide_until_nul(buf: &[u16]) -> String {
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    String::from_utf16_lossy(&buf[..end])
+}
+
+#[cfg(test)]
+mod wide_tests {
+    use super::wide_until_nul;
+
+    #[test]
+    fn stops_at_nul_or_at_end_of_block() {
+        let with_nul: Vec<u16> = "hola\0basura".encode_utf16().collect();
+        assert_eq!(wide_until_nul(&with_nul), "hola");
+        let without: Vec<u16> = "sin fin".encode_utf16().collect();
+        assert_eq!(wide_until_nul(&without), "sin fin");
+        assert_eq!(wide_until_nul(&[]), "");
+    }
+}

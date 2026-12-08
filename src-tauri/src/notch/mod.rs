@@ -255,8 +255,9 @@ fn cursor_pos() -> (i32, i32) {
 fn is_foreground_fullscreen(app: &AppHandle, state: &NotchState) -> bool {
     let Some(mon) = *state.monitor_rect.lock().unwrap() else { return false };
     let Some((rect, class, hwnd)) = win32::foreground() else { return false };
-    let own = notch_window(app).and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize);
-    if own == Some(hwnd) {
+    // Ventanas propias (el notch y la superposición del OCR) no cuentan como pantalla completa.
+    let own = |label: &str| app.get_webview_window(label).and_then(|w| w.hwnd().ok()).map(|h| h.0 as isize);
+    if own("notch") == Some(hwnd) || own("ocr") == Some(hwnd) {
         return false;
     }
     fullscreen::is_fullscreen(Some(&rect), &class, &mon)

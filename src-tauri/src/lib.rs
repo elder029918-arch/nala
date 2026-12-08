@@ -61,6 +61,7 @@ pub fn run() {
             clipboard::shelf_copy,
             clipboard::shelf_drag_out,
             ocr::ocr_start,
+            ocr::ocr_ready,
             ocr::ocr_finish,
             ocr::ocr_languages
         ])

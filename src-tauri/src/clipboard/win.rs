@@ -9,7 +9,7 @@ use windows::Win32::System::DataExchange::{
     CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
     OpenClipboard, RegisterClipboardFormatW, SetClipboardData,
 };
-use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock, GMEM_MOVEABLE};
 use windows::Win32::System::Ole::DROPEFFECT_COPY;
 use windows::Win32::UI::Shell::{BHID_DataObject, IShellItem, SHCreateItemFromParsingName, SHDoDragDrop, ShellExecuteW, DROPFILES};
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
@@ -58,11 +58,9 @@ pub fn read_text() -> Result<Option<String>, ()> {
         if p.is_null() {
             return Ok(None);
         }
-        let mut len = 0usize;
-        while *p.add(len) != 0 {
-            len += 1;
-        }
-        let text = String::from_utf16_lossy(std::slice::from_raw_parts(p, len));
+        // El bloque puede no terminar en NUL: nunca leer más allá de su tamaño.
+        let units = GlobalSize(g) / 2;
+        let text = super::history::wide_until_nul(std::slice::from_raw_parts(p, units));
         let _ = GlobalUnlock(g);
         Ok(Some(text))
     }

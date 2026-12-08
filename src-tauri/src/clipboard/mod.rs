@@ -22,12 +22,28 @@ fn store_dir() -> std::path::PathBuf {
     data_dir().join("data")
 }
 
+fn persist_to(dir: &std::path::Path, items: &[ClipItem]) -> std::io::Result<()> {
+    store::save(dir, STORE, &serde_json::to_value(items).unwrap_or_default())
+}
+
+fn load_saved(dir: &std::path::Path) -> Vec<ClipItem> {
+    store::load(dir, STORE)
+        .ok()
+        .and_then(|v| serde_json::from_value::<Vec<ClipItem>>(v).ok())
+        .map(|v| v.into_iter().take(history::MAX_ITEMS).collect())
+        .unwrap_or_default()
+}
+
+fn forget_in(dir: &std::path::Path) {
+    let _ = std::fs::remove_file(dir.join(format!("{STORE}.json")));
+}
+
 fn persist(items: &[ClipItem]) {
-    let _ = store::save(&store_dir(), STORE, &serde_json::to_value(items).unwrap_or_default());
+    let _ = persist_to(&store_dir(), items);
 }
 
 fn forget() {
-    let _ = std::fs::remove_file(store_dir().join(format!("{STORE}.json")));
+    forget_in(&store_dir());
 }
 
 fn now_ms() -> i64 {
@@ -63,8 +79,9 @@ pub struct PathInfo {
     is_dir: bool,
 }
 
+/// Async: `metadata` de una unidad de red o USB desconectada puede tardar segundos.
 #[tauri::command]
-pub fn path_info(paths: Vec<String>) -> Vec<PathInfo> {
+pub async fn path_info(paths: Vec<String>) -> Vec<PathInfo> {
     paths
         .iter()
         .map(|p| {
@@ -74,10 +91,16 @@ pub fn path_info(paths: Vec<String>) -> Vec<PathInfo> {
         .collect()
 }
 
+/// Async: ShellExecute puede mostrar el diálogo "Abrir con" y no debe bloquear la interfaz.
 #[tauri::command]
-pub fn shelf_open(path: String) -> bool {
+pub async fn shelf_open(path: String) -> bool {
     #[cfg(windows)]
-    return win::open(&path);
+    return tauri::async_runtime::spawn_blocking(move || {
+        crate::media::init_com_thread();
+        win::open(&path)
+    })
+    .await
+    .unwrap_or(false);
     #[cfg(not(windows))]
     return { let _ = path; false };
 }
@@ -90,9 +113,10 @@ pub fn shelf_copy(paths: Vec<String>) -> bool {
     return { let _ = paths; false };
 }
 
-/// Arrastra un archivo de la estantería a otra app. Corre en el hilo principal.
+/// Arrastra un archivo de la estantería a otra app. Async para que `run_on_main_thread` lo encole
+/// en el bucle de eventos en vez de correr el arrastre modal dentro del callback de WebView2.
 #[tauri::command]
-pub fn shelf_drag_out(app: AppHandle, path: String) {
+pub async fn shelf_drag_out(app: AppHandle, path: String) {
     #[cfg(windows)]
     let _ = app.run_on_main_thread(move || {
         win::drag_out(&path);
@@ -105,10 +129,7 @@ pub fn shelf_drag_out(app: AppHandle, path: String) {
 pub fn spawn(app: AppHandle) {
     let remember = app.state::<SettingsState>().0.lock().unwrap().clipboard.remember;
     if remember {
-        if let Ok(v) = store::load(&store_dir(), STORE) {
-            let items: Vec<ClipItem> = serde_json::from_value(v).unwrap_or_default();
-            *app.state::<ClipboardState>().0.lock().unwrap() = items.into_iter().take(history::MAX_ITEMS).collect();
-        }
+        *app.state::<ClipboardState>().0.lock().unwrap() = load_saved(&store_dir());
     } else {
         forget();
     }
@@ -144,6 +165,23 @@ pub fn spawn(app: AppHandle) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn remembered_history_survives_restart_and_forget_deletes_it() {
+        let d = tempdir().unwrap();
+        let items = vec![ClipItem { text: "uno".into(), at: 1 }];
+        persist_to(d.path(), &items).unwrap();
+        assert_eq!(load_saved(d.path()), items);
+        forget_in(d.path());
+        assert!(load_saved(d.path()).is_empty());
+        assert!(!d.path().join("clipboard.json").exists());
+    }
 }
 
 #[cfg(all(test, windows))]

@@ -65,6 +65,24 @@ pub fn start(app: &AppHandle) {
     if let Ok(w) = built {
         let _ = w.set_position(PhysicalPosition::new(pos.x, pos.y));
         let _ = w.set_size(PhysicalSize::new(size.width, size.height));
+        // Se muestra cuando la página avisa (`ocr_ready`); si no carga, nunca debe quedar una
+        // ventana invisible encima tragándose los clics.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(4));
+            if let Some(w) = app.get_webview_window(LABEL) {
+                if !w.is_visible().unwrap_or(false) {
+                    let _ = w.destroy();
+                }
+            }
+        });
+    }
+}
+
+/// La superposición ya está pintada: mostrarla y darle el foco (para que Esc funcione).
+#[tauri::command]
+pub async fn ocr_ready(app: AppHandle) {
+    if let Some(w) = app.get_webview_window(LABEL) {
         let _ = w.show();
         let _ = w.set_focus();
     }

@@ -42,6 +42,8 @@
   onMount(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && finish(null);
     window.addEventListener('keydown', key);
+    // Rust muestra la ventana solo cuando la página ya está lista.
+    invoke('ocr_ready').catch(() => {});
     window.focus();
     return () => window.removeEventListener('keydown', key);
   });
