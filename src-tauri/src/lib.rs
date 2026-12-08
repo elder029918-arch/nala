@@ -1,6 +1,7 @@
 mod alerts;
 mod battery;
 mod calendar;
+mod clipboard;
 mod hud;
 mod lyrics;
 mod media;

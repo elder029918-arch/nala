@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 /// Nombres permitidos (evita escribir fuera de la carpeta de datos).
-pub const NAMES: [&str; 4] = ["todos", "water", "pomodoro", "calendar"];
+pub const NAMES: [&str; 5] = ["todos", "water", "pomodoro", "calendar", "shelf"];
 
 fn file(dir: &Path, name: &str) -> io::Result<PathBuf> {
     if NAMES.contains(&name) {

@@ -206,6 +206,25 @@ impl Default for CalendarSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ShelfSettings {
+    pub clear_on_start: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ClipboardSettings {
+    pub enabled: bool,
+    pub remember: bool,
+}
+
+impl Default for ClipboardSettings {
+    fn default() -> Self {
+        Self { enabled: true, remember: false }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -235,6 +254,8 @@ pub struct Settings {
     pub water: WaterSettings,
     pub todo: TodoSettings,
     pub calendar: CalendarSettings,
+    pub shelf: ShelfSettings,
+    pub clipboard: ClipboardSettings,
 }
 
 impl Default for Settings {
@@ -266,6 +287,8 @@ impl Default for Settings {
             water: WaterSettings::default(),
             todo: TodoSettings::default(),
             calendar: CalendarSettings::default(),
+            shelf: ShelfSettings::default(),
+            clipboard: ClipboardSettings::default(),
         }
     }
 }
@@ -494,6 +517,8 @@ mod tests {
         assert!(s.hud.volume && s.hud.bluetooth);
         assert_eq!(s.pages, default_pages());
         assert!(s.page_icons && s.show_clock);
+        assert!(!s.shelf.clear_on_start);
+        assert!(s.clipboard.enabled && !s.clipboard.remember);
     }
 
     #[test]

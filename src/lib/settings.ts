@@ -68,6 +68,15 @@ export interface CalendarSettings {
   reminderMin: number;
 }
 
+export interface ShelfSettings {
+  clearOnStart: boolean;
+}
+
+export interface ClipboardSettings {
+  enabled: boolean;
+  remember: boolean;
+}
+
 export interface Settings {
   version: number;
   userName: string;
@@ -95,6 +104,8 @@ export interface Settings {
   water: WaterSettings;
   todo: TodoSettings;
   calendar: CalendarSettings;
+  shelf: ShelfSettings;
+  clipboard: ClipboardSettings;
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -151,6 +162,8 @@ export const defaultSettings: Settings = {
   water: { enabled: true, goalMl: 2000, bottleMl: 500, startHour: 9, endHour: 21 },
   todo: { reminderLeadMin: 10 },
   calendar: { icalUrl: '', weekStart: 'monday', reminderMin: 10 },
+  shelf: { clearOnStart: false },
+  clipboard: { enabled: true, remember: false },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {
