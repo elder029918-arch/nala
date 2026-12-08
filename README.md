@@ -21,6 +21,12 @@ cargo test --manifest-path src-tauri/Cargo.toml   # tests de Rust
 npm run release        # tests + build + release/NalaSetup.exe
 ```
 
+## Instalar
+
+`npm run release` deja el instalador en `release/NalaSetup.exe`. Se instala solo para tu usuario
+(sin pedir administrador) en `%LOCALAPPDATA%\Programs\Nala\nala.exe`. El arranque con Windows se
+activa desde la tarjeta inicial o en Ajustes → General (clic derecho en el notch o icono de la bandeja).
+
 ## Datos
 
 Nala guarda sus ajustes y datos en `%APPDATA%\Nala\`. No envía telemetría.
