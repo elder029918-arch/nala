@@ -29,6 +29,7 @@
   import { notchCard } from '../features/updates/model';
   import { ocr, dismissOcr } from './ocrStore';
   import { chatRequest } from '../features/chat/store';
+  import { initialSwipe, swipeStep, stepPage } from './swipe';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -49,6 +50,20 @@
   const registered = pages();
   let allPages = $derived(orderedPages(registered, $settings.pages));
   let hoverDot = $state<number | null>(null);
+  let swipe = initialSwipe();
+
+  function go(step: -1 | 1) {
+    pageIndex = stepPage(pageIndex, allPages.length, step);
+  }
+
+  // Dos dedos en horizontal en el touchpad: una página por gesto (no mientras se escribe).
+  function onWheel(e: WheelEvent) {
+    if ($typing || $ocr || allPages.length < 2 || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    const r = swipeStep(swipe, { dx: e.deltaX, dy: e.deltaY, t: e.timeStamp });
+    swipe = r.state;
+    if (r.step !== 0) pageIndex = stepPage(pageIndex, allPages.length, r.step);
+  }
 
   let scale = $derived(SIZE_SCALE[$settings.notchSize]);
   let durationMs = $derived(BASE_DURATION_MS / $settings.animationSpeed);
@@ -162,7 +177,7 @@
     oncontextmenu={openSettings}
   >
     {#if open}
-      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em">
+      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" onwheel={onWheel}>
         {#if toast}<ToastPill {toast} strip />{/if}
         {#if $ocr}
           <OcrCard />
@@ -174,6 +189,10 @@
           <NewsCard />
         {:else}
           {#if page}<page.component />{/if}
+        {/if}
+        {#if allPages.length > 1 && !$ocr}
+          <button class="arrow l" aria-label="Página anterior" disabled={pageIndex === 0} onclick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
+          <button class="arrow r" aria-label="Página siguiente" disabled={pageIndex >= allPages.length - 1} onclick={(e) => { e.stopPropagation(); go(1); }}>›</button>
         {/if}
         {#if allPages.length > 1}
           <div class="dots">
@@ -228,12 +247,17 @@
   .eq i:nth-child(3) { animation-delay: -0.6s; }
   .eq.paused i { animation: none; height: 3px; opacity: 0.5; }
   @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
-  .content { height: 100%; padding: 14px 20px; box-sizing: border-box; animation: appear var(--dur) ease both; }
+  .content { position: relative; height: 100%; padding: 14px 40px; box-sizing: border-box; animation: appear var(--dur) ease both; }
   .content.blur { animation-name: appear-blur; }
   .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
-  .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,0.35); }
+  .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,0.35); cursor: pointer; transition: width 0.2s ease; }
   .dot { position: relative; }
-  .dot.active { background: #fff; }
+  .dot.active { background: #fff; width: 16px; }
+  .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #1c1c1f; color: #ddd; font-size: 17px; line-height: 1; cursor: pointer; z-index: 2; display: flex; align-items: center; justify-content: center; }
+  .arrow:hover:not(:disabled) { background: #2c2c30; color: #fff; }
+  .arrow:disabled { opacity: 0.3; cursor: default; }
+  .arrow.l { left: 8px; }
+  .arrow.r { right: 8px; }
   .dot-icon { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; pointer-events: none; }
   @keyframes appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
   @keyframes appear-blur { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
