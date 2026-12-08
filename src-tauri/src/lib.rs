@@ -103,6 +103,7 @@ pub fn run() {
             ocr::register_shortcut(app.handle());
             ai::register_shortcut(app.handle());
             voice::apply(app.handle());
+            voice::offline::spawn_wake(app.handle().clone());
             calendar::spawn(app.handle().clone());
             notify::spawn(app.handle().clone());
             Ok(())

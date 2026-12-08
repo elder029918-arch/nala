@@ -28,6 +28,7 @@ cpal = "0.16"
 
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"
+windows-collections = "0.3"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",
@@ -53,6 +54,7 @@ windows = { version = "0.62", features = [
   "Win32_UI_Shell",
   "Win32_System_SystemServices",
   "Media_Ocr",
+  "Media_SpeechRecognition",
   "Graphics_Imaging",
   "Globalization",
   "Win32_Security_Cryptography",

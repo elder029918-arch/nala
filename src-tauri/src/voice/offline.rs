@@ -1,0 +1,291 @@
+//! Sin conexión: reconocimiento de Windows local con una lista cerrada de órdenes,
+//! y la escucha de "oye Nala". Nada sale del equipo.
+
+/// Órdenes que entiende el reconocimiento sin conexión (más "abre <app>").
+pub fn offline_phrases(apps: &[String]) -> Vec<String> {
+    const FIXED: [&str; 12] = [
+        "pausa",
+        "para la música",
+        "reanuda",
+        "play",
+        "siguiente",
+        "anterior",
+        "sube el volumen",
+        "baja el volumen",
+        "silencio",
+        "volumen al 20",
+        "volumen al 50",
+        "volumen al 80",
+    ];
+    let mut out: Vec<String> = FIXED.iter().map(|s| s.to_string()).collect();
+    let mut opened = 0;
+    for app in apps {
+        if opened == MAX_APPS {
+            break;
+        }
+        let phrase = format!("abre {}", app.trim().to_lowercase());
+        if !out.contains(&phrase) {
+            out.push(phrase);
+            opened += 1;
+        }
+    }
+    out
+}
+
+/// Tope de apps en la lista (más nombres empeoran la precisión del reconocedor).
+pub const MAX_APPS: usize = 60;
+
+/// Frases de la escucha continua: "oye nala" sola o seguida de una orden de una tirada.
+pub fn wake_phrases(phrases: &[String]) -> Vec<String> {
+    let mut out = vec![WAKE.to_string()];
+    out.extend(phrases.iter().map(|p| format!("{WAKE} {p}")));
+    out
+}
+
+pub const WAKE: &str = "oye nala";
+
+/// Primer idioma español instalado para el reconocimiento (etiquetas BCP-47).
+pub fn pick_spanish(tags: &[String]) -> Option<String> {
+    tags.iter().find(|t| t.to_lowercase().starts_with("es")).cloned()
+}
+
+/// Estado del reconocimiento de Windows para Ajustes → Voz.
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum SpeechStatus {
+    Ok,
+    NoSpanish,
+    NoMic,
+}
+
+pub fn speech_status() -> SpeechStatus {
+    use cpal::traits::HostTrait;
+    if cpal::default_host().default_input_device().is_none() {
+        return SpeechStatus::NoMic;
+    }
+    if spanish().is_none() {
+        return SpeechStatus::NoSpanish;
+    }
+    SpeechStatus::Ok
+}
+
+/// Nombres de las apps del menú Inicio (para "abre <app>").
+fn app_names() -> Vec<String> {
+    crate::assistant::actions::apps_index(false).into_iter().map(|a| a.name).collect()
+}
+
+/// Idioma español instalado para el reconocimiento local, si lo hay.
+pub fn spanish() -> Option<String> {
+    #[cfg(windows)]
+    {
+        win::spanish()
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Escucha una orden de la lista cerrada (sin internet). Termina sola con el silencio.
+pub fn recognize_once() -> Option<String> {
+    #[cfg(windows)]
+    {
+        let tag = spanish()?;
+        win::recognize_once(&tag, offline_phrases(&app_names()))
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Hilo de la escucha continua de "oye Nala". Solo corre con `voice.enabled` y
+/// `voice.wakeWord`, y se pausa mientras hay una grabación.
+pub fn spawn_wake(app: tauri::AppHandle) {
+    #[cfg(windows)]
+    std::thread::spawn(move || win::wake_loop(app));
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
+#[cfg(windows)]
+mod win {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+    use tauri::Manager;
+    use windows::core::{Interface, HSTRING};
+    use windows::Foundation::{TimeSpan, TypedEventHandler};
+    use windows::Globalization::Language;
+    use windows::Media::SpeechRecognition::*;
+    use windows_collections::IIterable;
+
+    const SECOND: i64 = 10_000_000; // TimeSpan va en unidades de 100 ns.
+
+    pub fn spanish() -> Option<String> {
+        let langs = SpeechRecognizer::SupportedGrammarLanguages().ok()?;
+        let mut tags = Vec::new();
+        for i in 0..langs.Size().ok()? {
+            if let Ok(tag) = langs.GetAt(i).and_then(|l| l.LanguageTag()) {
+                tags.push(tag.to_string());
+            }
+        }
+        pick_spanish(&tags)
+    }
+
+    fn recognizer(tag: &str, phrases: Vec<String>) -> windows::core::Result<SpeechRecognizer> {
+        let lang = Language::CreateLanguage(&HSTRING::from(tag))?;
+        let r = SpeechRecognizer::Create(&lang)?;
+        let list: Vec<HSTRING> = phrases.iter().map(HSTRING::from).collect();
+        let list: IIterable<HSTRING> = list.into();
+        let c = SpeechRecognitionListConstraint::Create(&list)?;
+        r.Constraints()?.Append(&c.cast::<ISpeechRecognitionConstraint>()?)?;
+        let compiled = r.CompileConstraintsAsync()?.join()?;
+        if compiled.Status()? != SpeechRecognitionResultStatus::Success {
+            return Err(windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL));
+        }
+        Ok(r)
+    }
+
+    /// Texto reconocido con confianza suficiente.
+    fn accepted(res: &SpeechRecognitionResult) -> Option<String> {
+        if res.Status().ok()? != SpeechRecognitionResultStatus::Success {
+            return None;
+        }
+        let conf = res.Confidence().ok()?;
+        if conf == SpeechRecognitionConfidence::Rejected || conf == SpeechRecognitionConfidence::Low {
+            return None;
+        }
+        let text = res.Text().ok()?.to_string();
+        (!text.trim().is_empty()).then_some(text)
+    }
+
+    pub fn recognize_once(tag: &str, phrases: Vec<String>) -> Option<String> {
+        let r = recognizer(tag, phrases).ok()?;
+        if let Ok(t) = r.Timeouts() {
+            let _ = t.SetInitialSilenceTimeout(TimeSpan { Duration: 5 * SECOND });
+            let _ = t.SetEndSilenceTimeout(TimeSpan { Duration: 12 * SECOND / 10 });
+        }
+        let res = r.RecognizeAsync().ok()?.join().ok()?;
+        accepted(&res)
+    }
+
+    struct Listening {
+        rec: SpeechRecognizer,
+        ended: Arc<AtomicBool>,
+    }
+
+    fn start(app: &tauri::AppHandle, tag: &str) -> windows::core::Result<Listening> {
+        let rec = recognizer(tag, wake_phrases(&offline_phrases(&app_names())))?;
+        let session = rec.ContinuousRecognitionSession()?;
+        // Por defecto se para tras 20 s de silencio: aquí debe escuchar sin fin.
+        session.SetAutoStopSilenceTimeout(TimeSpan { Duration: 24 * 3600 * SECOND })?;
+        let ended = Arc::new(AtomicBool::new(false));
+        let flag = ended.clone();
+        session.Completed(&TypedEventHandler::new(move |_, _| {
+            flag.store(true, Ordering::Relaxed);
+            Ok(())
+        }))?;
+        let handle = app.clone();
+        session.ResultGenerated(&TypedEventHandler::<
+            SpeechContinuousRecognitionSession,
+            SpeechContinuousRecognitionResultGeneratedEventArgs,
+        >::new(move |_, args| {
+            if let Some(text) = args.as_ref().and_then(|a| a.Result().ok()).and_then(|r| accepted(&r)) {
+                crate::voice::on_wake(&handle, &text);
+            }
+            Ok(())
+        }))?;
+        session.StartAsync()?.join()?;
+        Ok(Listening { rec, ended })
+    }
+
+    fn stop(l: Listening) {
+        if let Ok(s) = l.rec.ContinuousRecognitionSession() {
+            let _ = s.StopAsync().and_then(|op| op.join());
+        }
+    }
+
+    pub fn wake_loop(app: tauri::AppHandle) {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        let mut current: Option<Listening> = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+            let v = app.state::<crate::settings::SettingsState>().0.lock().unwrap().voice.clone();
+            let want = v.enabled && v.wake_word && !crate::voice::busy();
+            if current.as_ref().is_some_and(|l| l.ended.load(Ordering::Relaxed)) {
+                current = None; // Windows la cerró (micrófono quitado, etc.): se reintenta.
+            }
+            match (want, current.is_some()) {
+                (true, false) => match spanish() {
+                    Some(tag) => match start(&app, &tag) {
+                        Ok(l) => current = Some(l),
+                        // Sin permiso de micrófono o sin micrófono: sin errores en bucle.
+                        Err(_) => std::thread::sleep(Duration::from_secs(30)),
+                    },
+                    None => std::thread::sleep(Duration::from_secs(30)),
+                },
+                (false, true) => {
+                    if let Some(l) = current.take() {
+                        stop(l);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wake_phrases_include_bare_wake_and_one_breath_orders() {
+        let w = wake_phrases(&["pausa".into(), "abre spotify".into()]);
+        assert!(w.contains(&"oye nala".to_string()));
+        assert!(w.contains(&"oye nala abre spotify".to_string()));
+        assert!(w.contains(&"oye nala pausa".to_string()));
+        assert!(!w.contains(&"pausa".to_string()), "una orden sin la frase no despierta a Nala");
+    }
+
+    #[test]
+    #[ignore = "consulta los idiomas de voz reales de Windows"]
+    fn real_speech_status_does_not_panic() {
+        println!("status = {:?}, es = {:?}", speech_status(), spanish());
+    }
+
+    #[test]
+    fn picks_first_spanish_language() {
+        let tags = vec!["en-US".to_string(), "es-MX".to_string(), "es-ES".to_string()];
+        assert_eq!(pick_spanish(&tags).as_deref(), Some("es-MX"));
+        assert_eq!(pick_spanish(&["en-US".to_string()]), None);
+    }
+
+    #[test]
+    fn has_fixed_commands_and_open_app() {
+        let p = offline_phrases(&["Spotify".to_string()]);
+        for want in ["abre spotify", "pausa", "siguiente", "sube el volumen"] {
+            assert!(p.iter().any(|x| x == want), "falta {want}");
+        }
+    }
+
+    #[test]
+    fn no_duplicates() {
+        let p = offline_phrases(&["Spotify".into(), "spotify".into(), "Spotify ".into()]);
+        let mut sorted = p.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(sorted.len(), p.len());
+    }
+
+    #[test]
+    fn at_most_60_apps() {
+        let apps: Vec<String> = (0..100).map(|i| format!("App {i}")).collect();
+        let p = offline_phrases(&apps);
+        assert_eq!(p.iter().filter(|x| x.starts_with("abre ")).count(), 60);
+    }
+}
