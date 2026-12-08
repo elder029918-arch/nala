@@ -32,6 +32,7 @@ pub fn run() {
         .manage(presence::PresenceState::default())
         .manage(media::MediaHolder::default())
         .manage(calendar::CalendarState::default())
+        .manage(clipboard::ClipboardState::default())
         .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
             settings::get_settings,
@@ -49,7 +50,14 @@ pub fn run() {
             store::load_data,
             store::save_data,
             store::backup_data,
-            calendar::calendar_events
+            calendar::calendar_events,
+            clipboard::clipboard_history,
+            clipboard::clipboard_copy,
+            clipboard::clipboard_clear,
+            clipboard::path_info,
+            clipboard::shelf_open,
+            clipboard::shelf_copy,
+            clipboard::shelf_drag_out
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());
@@ -59,6 +67,7 @@ pub fn run() {
             battery::spawn(app.handle().clone());
             media::spawn(app.handle().clone());
             hud::spawn(app.handle().clone());
+            clipboard::spawn(app.handle().clone());
             calendar::spawn(app.handle().clone());
             Ok(())
         })

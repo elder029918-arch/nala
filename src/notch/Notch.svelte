@@ -18,6 +18,9 @@
   import { lyricLines, currentLine } from '../lib/lyrics';
   import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
+  import { onMount } from 'svelte';
+  import { getCurrentWebview } from '@tauri-apps/api/webview';
+  import { dropPaths } from '../features/shelf/store';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -56,10 +59,33 @@
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
 
   let hovered = false;
+  let dragging = $state(false);
+
+  // Arrastrar archivos encima del notch lo abre en la Estantería; soltarlos los guarda.
+  onMount(() => {
+    const un = getCurrentWebview().onDragDropEvent((e) => {
+      const p = e.payload;
+      if (p.type === 'enter') {
+        dragging = true;
+        clearTimeout(timer);
+        open = true;
+        const i = allPages.findIndex((x) => x.id === 'shelf');
+        if (i >= 0) pageIndex = i;
+      } else if (p.type === 'drop') {
+        dragging = false;
+        dropPaths(p.paths);
+      } else if (p.type === 'leave') {
+        dragging = false;
+      }
+    });
+    return () => {
+      un.then((f) => f());
+    };
+  });
 
   // Al terminar de escribir con el ratón fuera, el notch se cierra como de costumbre.
   $effect(() => {
-    if (!$typing && open && !hovered && $settings.openOn === 'hover') {
+    if (!$typing && !dragging && open && !hovered && $settings.openOn === 'hover') {
       clearTimeout(timer);
       timer = setTimeout(() => (open = false), CLOSE_DELAY_MS);
     }

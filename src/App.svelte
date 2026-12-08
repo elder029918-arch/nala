@@ -8,6 +8,8 @@
   import { initLyrics } from './lib/lyrics';
   import { initToasts } from './notch/toastStore';
   import { initCalendarStore } from './features/calendar/store';
+  import { clearShelfIfWanted } from './features/shelf/store';
+  import { initClipboardStore } from './features/clipboard/store';
   import { startReminderLoop } from './features/reminderLoop';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
@@ -17,11 +19,15 @@
 
   onMount(() => {
     // Las letras esperan a los ajustes reales: con los de por defecto se pediría una letra no deseada.
-    initSettingsStore().catch(() => {}).finally(initLyrics);
+    initSettingsStore().catch(() => {}).finally(() => {
+      initLyrics();
+      clearShelfIfWanted();
+    });
     initPowerStore().catch(() => {});
     initMediaStore().catch(() => {});
     initToasts().catch(() => {});
     initCalendarStore().catch(() => {});
+    initClipboardStore().catch(() => {});
     startReminderLoop();
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));

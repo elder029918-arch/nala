@@ -152,7 +152,7 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
-  pages: ['music', 'pomodoro', 'todo', 'water', 'calendar', 'home'].map((id) => ({ id, enabled: true })),
+  pages: ['music', 'pomodoro', 'todo', 'water', 'calendar', 'shelf', 'home'].map((id) => ({ id, enabled: true })),
   pageIcons: true,
   showClock: true,
   music: { ...defaultMusicSettings },

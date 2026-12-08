@@ -2,7 +2,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { writable, type Writable } from 'svelte/store';
 
-export type DataName = 'todos' | 'water' | 'pomodoro' | 'calendar';
+export type DataName = 'todos' | 'water' | 'pomodoro' | 'calendar' | 'shelf';
 const SAVE_DELAY_MS = 500;
 
 export type Persisted<T> = Writable<T> & { ready: Promise<void> };
