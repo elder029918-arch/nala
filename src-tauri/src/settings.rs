@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(s.calendar, CalendarSettings { ical_url: String::new(), week_start: WeekStart::Monday, reminder_min: 10 });
         assert!(s.reminder_sounds);
         let ids: Vec<_> = s.pages.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, ["music", "pomodoro", "todo", "water", "calendar", "shelf", "home"]);
+        assert_eq!(ids, ["chat", "music", "pomodoro", "todo", "water", "calendar", "shelf", "home"]);
         let mut c = Settings::default();
         c.calendar.reminder_min = 500;
         assert_eq!(sanitize(c).calendar.reminder_min, 120);
