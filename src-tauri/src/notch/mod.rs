@@ -1,5 +1,6 @@
 //! Ventana del notch: colocación, clics que atraviesan y pantalla completa.
 
+pub mod drop;
 pub mod fullscreen;
 pub mod glass;
 pub mod geometry;
@@ -214,14 +215,22 @@ fn spawn_cursor_thread(app: AppHandle) {
             let near = placed.is_some_and(|r| {
                 Rect { x: r.x - 100, y: r.y - 100, w: r.w + 200, h: r.h + 200 }.contains(cx, cy)
             });
-            let inside = hit_physical(&state).is_some_and(|r| r.contains(cx, cy));
-            if inside == ignoring {
-                ignoring = !inside;
+            let hit = hit_physical(&state);
+            let scale = state.placed.lock().unwrap().map_or(1.0, |(_, s)| s);
+            let inside = hit.is_some_and(|r| r.contains(cx, cy));
+            // Con el botón pulsado puede haber un arrastre de archivos: cerca del notch se acepta
+            // el ratón para que Windows ofrezca la ventana como destino.
+            let left_down = left_button_down();
+            let in_zone = hit.is_some_and(|r| drop::drop_zone(r, scale).contains(cx, cy));
+            let accept = drop::accept_mouse(inside, in_zone, left_down);
+            if accept == ignoring {
+                ignoring = !accept;
                 if let Some(win) = notch_window(&app) {
                     let _ = win.set_ignore_cursor_events(ignoring);
                 }
             }
-            thread::sleep(Duration::from_millis(if near { 50 } else { 250 }));
+            let ms = if left_down && near { 30 } else if near { 50 } else { 250 };
+            thread::sleep(Duration::from_millis(ms));
         }
     });
 }
@@ -267,6 +276,18 @@ fn spawn_fullscreen_thread(app: AppHandle) {
 #[cfg(windows)]
 fn cursor_pos() -> (i32, i32) {
     win32::cursor_pos()
+}
+
+#[cfg(windows)]
+fn left_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    // SAFETY: GetAsyncKeyState solo lee el estado de una tecla.
+    unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 }
+}
+
+#[cfg(not(windows))]
+fn left_button_down() -> bool {
+    false
 }
 
 #[cfg(not(windows))]
