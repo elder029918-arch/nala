@@ -1,4 +1,4 @@
-import { dueReminders, pomoReminder, gate } from './reminders';
+import { dueReminders, pomoReminder, gate, musicPauseDue } from './reminders';
 import { prayerTimes } from './prayer/times';
 import { defaultSettings } from '../lib/settings';
 import { add, type Todo } from './todo/model';
@@ -100,6 +100,7 @@ describe('avisos de oración', () => {
     water: { ...defaultSettings.water, enabled: false },
     location,
     prayer: { ...defaultSettings.prayer, remind },
+    pages: defaultSettings.pages.map((p) => (p.id === 'prayer' ? { ...p, enabled: true } : p)),
   });
   const texts = (now: number, cfg: ReturnType<typeof cfgWith>, fired = new Set<string>()) =>
     dueReminders(base(now, { cfg, fired })).map((r) => r.text);
@@ -121,5 +122,37 @@ describe('avisos de oración', () => {
     expect(texts(t.dhuhr, cfgWith('atTime', null))).toEqual([]);
     expect(texts(t.sunrise, cfgWith('atTime'))).toEqual([]);
     expect(texts(t.maghrib + 61 * MIN, cfgWith('atTime'))).toEqual([]);
+  });
+});
+
+describe('revisión fase 6: avisos y música', () => {
+  const madrid = { name: 'Madrid', country: 'España', lat: 40.4168, lon: -3.7038, timezone: 'Europe/Madrid' };
+  const t = prayerTimes(new Date(Date.UTC(2026, 5, 1, 12)), madrid.lat, madrid.lon, madrid.timezone, 'mwl', 'shafi');
+  const cfg = (prayerOn: boolean, over: Partial<typeof defaultSettings.prayer> = {}) => ({
+    ...defaultSettings,
+    water: { ...defaultSettings.water, enabled: false },
+    location: madrid,
+    prayer: { ...defaultSettings.prayer, ...over },
+    pages: defaultSettings.pages.map((p) => (p.id === 'prayer' ? { ...p, enabled: prayerOn } : p)),
+  });
+
+  it('elegir ciudad para el clima no activa avisos de oración si la página está apagada', () => {
+    expect(dueReminders(base(t.dhuhr, { cfg: cfg(false) }))).toEqual([]);
+  });
+
+  it('un aviso retenido en pantalla completa caduca a la hora', () => {
+    const old = { id: 'prayer:x', icon: '', text: 'viejo', at: 0 };
+    const recent = { id: 'prayer:y', icon: '', text: 'nuevo', at: 50 * MIN };
+    expect(gate(false, [old, recent], [], 61 * MIN).show.map((r) => r.text)).toEqual(['nuevo']);
+  });
+
+  it('pausa la música a la hora de la oración aunque el aviso sea 10 min antes, y solo una vez', () => {
+    const c = cfg(true, { remind: 'tenBefore', pauseMusic: true });
+    const id = musicPauseDue(c, t.asr + 30_000, new Set());
+    expect(id).not.toBeNull();
+    expect(musicPauseDue(c, t.asr + 60_000, new Set([id!]))).toBeNull();
+    expect(musicPauseDue(c, t.asr + 3 * MIN, new Set()), 'no horas después').toBeNull();
+    expect(musicPauseDue(cfg(true, { pauseMusic: false }), t.asr, new Set())).toBeNull();
+    expect(musicPauseDue(cfg(false, { pauseMusic: true }), t.asr, new Set())).toBeNull();
   });
 });

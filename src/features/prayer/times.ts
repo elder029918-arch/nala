@@ -83,8 +83,21 @@ export function formatInTz(ms: number, tz: string): string {
 
 /** Horas (ms UTC) del día civil de `date` en `tz`. */
 export function prayerTimes(date: Date, lat: number, lon: number, tz: string, method: PrayerMethod, asr: AsrSchool): PrayerTimes {
-  const [y, m, d] = ymdInTz(date.getTime(), tz).split('-').map(Number);
+  const want = ymdInTz(date.getTime(), tz);
+  const [y, m, d] = want.split('-').map(Number);
   const base = Date.UTC(y, m - 1, d);
+  // Cerca de la línea de cambio de fecha la longitud y la zona horaria pueden caer en días
+  // distintos: se corrige el día hasta que el mediodía caiga en la fecha local pedida.
+  let t = timesFor(base, lat, lon, method, asr);
+  for (const shift of [-86_400_000, 86_400_000]) {
+    if (ymdInTz(t.dhuhr, tz) === want) break;
+    const alt = timesFor(base + shift, lat, lon, method, asr);
+    if (ymdInTz(alt.dhuhr, tz) === want) t = alt;
+  }
+  return t;
+}
+
+function timesFor(base: number, lat: number, lon: number, method: PrayerMethod, asr: AsrSchool): PrayerTimes {
   const jd = base / 86_400_000 + 2440587.5 - lon / (15 * 24);
   const p = METHODS[method];
 
@@ -111,11 +124,10 @@ export function prayerTimes(date: Date, lat: number, lon: number, tz: string, me
   const maghrib = p.maghrib !== undefined ? angleTime(p.maghrib, 18 / 24, false) : sunset;
   let isha = p.ishaMin ? maghrib + p.isha / 60 : angleTime(p.isha, 18 / 24, false);
 
-  // Latitudes altas: si el sol no alcanza el ángulo, regla del séptimo de la noche.
-  const night = 24 - (sunset - sunrise);
-  const portion = night / 7;
-  if (!Number.isFinite(fajr) || sunrise - fajr > portion) fajr = sunrise - portion;
-  if (!p.ishaMin && (!Number.isFinite(isha) || isha - sunset > portion)) isha = sunset + portion;
+  // Latitudes altas: solo si el sol no alcanza el ángulo, regla del séptimo de la noche.
+  const portion = (24 - (sunset - sunrise)) / 7;
+  if (!Number.isFinite(fajr)) fajr = sunrise - portion;
+  if (!p.ishaMin && !Number.isFinite(isha)) isha = sunset + portion;
 
   const toMs = (h: number) => Math.round(base + (h - lon / 15) * 3_600_000);
   return {
@@ -132,6 +144,9 @@ const ORDER: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
 /** La próxima oración después de `nowMs` (tras Isha, el Fajr de mañana). */
 export function nextPrayer(nowMs: number, lat: number, lon: number, tz: string, method: PrayerMethod, asr: AsrSchool): { name: PrayerName; at: number } {
+  // Maghrib/Isha de ayer pueden caer después de medianoche (veranos muy al norte).
+  const yesterday = prayerTimes(new Date(nowMs - 86_400_000), lat, lon, tz, method, asr);
+  for (const name of ['maghrib', 'isha'] as const) if (yesterday[name] > nowMs) return { name, at: yesterday[name] };
   const today = prayerTimes(new Date(nowMs), lat, lon, tz, method, asr);
   for (const name of ORDER) if (today[name] > nowMs) return { name, at: today[name] };
   const tomorrow = prayerTimes(new Date(nowMs + 86_400_000), lat, lon, tz, method, asr);

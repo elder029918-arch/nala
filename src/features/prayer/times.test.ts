@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatInTz, nextPrayer, prayerTimes, PRAYER_METHODS } from './times';
+import { formatInTz, nextPrayer, prayerTimes, PRAYER_METHODS, ymdInTz } from './times';
 
 const MIN = 60_000;
 const minutesOf = (ms: number, tz: string) => {
@@ -70,4 +70,25 @@ describe('horas de oración', () => {
 
 it('una zona horaria mal escrita no rompe la hora', () => {
   expect(formatInTz(Date.UTC(2024, 0, 1, 12), 'Madrid')).toBe('—');
+});
+
+describe('revisión fase 6', () => {
+  it('en latitudes normales en verano no se aplica la regla del séptimo (Madrid, junio)', () => {
+    const t = prayerTimes(new Date(Date.UTC(2024, 5, 21, 12)), 40.4168, -3.7038, 'Europe/Madrid', 'mwl', 'shafi');
+    expect(t.sunrise - t.fajr).toBeGreaterThan(110 * MIN);
+    expect(t.isha - t.maghrib).toBeGreaterThan(105 * MIN);
+  });
+
+  it('cerca de la línea de cambio de fecha las horas son del día local pedido (Tonga)', () => {
+    const tz = 'Pacific/Tongatapu';
+    const now = Date.UTC(2024, 5, 21, 22); // 11:00 del 22-06 en Tonga
+    const t = prayerTimes(new Date(now), -21.14, -175.2, tz, 'mwl', 'shafi');
+    expect(ymdInTz(t.dhuhr, tz)).toBe('2024-06-22');
+    expect(nextPrayer(now, -21.14, -175.2, tz, 'mwl', 'shafi').name).toBe('dhuhr');
+  });
+
+  it('justo después de medianoche cuenta el Maghrib/Isha de ayer que aún no llegó (Reikiavik)', () => {
+    const n = nextPrayer(Date.UTC(2024, 5, 22, 0, 1), 64.14, -21.94, 'Atlantic/Reykjavik', 'mwl', 'shafi');
+    expect(['maghrib', 'isha']).toContain(n.name);
+  });
 });

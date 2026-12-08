@@ -11,6 +11,8 @@ export interface Reminder {
   id: string;
   icon: string;
   text: string;
+  /** Instante en que tocaba (si se conoce): un aviso retenido caduca a la hora. */
+  at?: number;
 }
 
 const MIN = 60_000;
@@ -65,10 +67,29 @@ export function dueReminders(input: {
 
 const PRAYERS: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+/** La oración solo avisa si su página está activada (viene apagada por defecto). */
+function prayerPageOn(cfg: Settings): boolean {
+  return cfg.pages.some((p) => p.id === 'prayer' && p.enabled);
+}
+
+/** Id de la pausa de música que toca ahora (a la hora de la oración, 2 min de margen), o null. */
+export function musicPauseDue(cfg: Settings, now: number, done: Set<string>): string | null {
+  const loc = cfg.location;
+  if (!loc || !cfg.prayer.pauseMusic || !prayerPageOn(cfg)) return null;
+  for (const dayMs of [now - 86_400_000, now]) {
+    const times = prayerTimes(new Date(dayMs), loc.lat, loc.lon, loc.timezone, cfg.prayer.method, cfg.prayer.asr);
+    for (const name of PRAYERS) {
+      const id = `pause:${ymdInTz(dayMs, loc.timezone)}:${name}`;
+      if (now >= times[name] && now - times[name] < 2 * MIN && !done.has(id)) return id;
+    }
+  }
+  return null;
+}
+
 /** Avisos de oración de hoy y de ayer (por si Isha cae tras medianoche), con su instante. */
 export function prayerReminders(cfg: Settings, now: number): (Reminder & { at: number; atTime: boolean })[] {
   const loc = cfg.location;
-  if (!loc || cfg.prayer.remind === 'off') return [];
+  if (!loc || cfg.prayer.remind === 'off' || !prayerPageOn(cfg)) return [];
   const before = cfg.prayer.remind === 'tenBefore';
   const out: (Reminder & { at: number; atTime: boolean })[] = [];
   for (const dayMs of [now - 86_400_000, now]) {
@@ -90,8 +111,8 @@ export function prayerReminders(cfg: Settings, now: number): (Reminder & { at: n
 }
 
 /** Durante la pantalla completa los avisos esperan (sin sonido); al salir se muestran. */
-export function gate(fullscreen: boolean, queue: Reminder[], fresh: Reminder[]): { show: Reminder[]; queue: Reminder[] } {
-  const all = [...queue];
+export function gate(fullscreen: boolean, queue: Reminder[], fresh: Reminder[], now = Date.now()): { show: Reminder[]; queue: Reminder[] } {
+  const all = queue.filter((r) => r.at === undefined || now - r.at < STALE_MS);
   for (const r of fresh) if (!all.some((q) => q.id === r.id)) all.push(r);
   return fullscreen ? { show: [], queue: all } : { show: all, queue: [] };
 }

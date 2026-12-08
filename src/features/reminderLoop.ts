@@ -8,7 +8,7 @@ import { advancePomo } from './pomodoro/store';
 import { todos } from './todo/store';
 import { water } from './water/store';
 import { calendar } from './calendar/store';
-import { dueReminders, gate, pomoReminder, type Reminder } from './reminders';
+import { dueReminders, gate, musicPauseDue, pomoReminder, type Reminder } from './reminders';
 
 const FIRED_KEY = 'nala.fired';
 const KEEP_MS = 2 * 86_400_000;
@@ -44,7 +44,15 @@ export function startReminderLoop(): void {
       now,
       fired: new Set(fired.keys()),
     }));
-    const g = gate(isFullscreen(), held, fresh);
+    const cfgNow = get(settings);
+    // Pausa de música a la hora de la oración (no durante la pantalla completa, ni horas después).
+    const pause = isFullscreen() ? null : musicPauseDue(cfgNow, now, new Set(fired.keys()));
+    if (pause) {
+      fired.set(pause, now);
+      if (get(media)?.playing) mediaControl('playPause');
+      save(now);
+    }
+    const g = gate(isFullscreen(), held, fresh, now);
     held = g.queue;
     if (!g.show.length) return;
     for (const r of g.show) {
@@ -56,9 +64,7 @@ export function startReminderLoop(): void {
     // La oración tiene su propio interruptor de sonido.
     const audible = g.show.filter((r) => !isPrayer(r) || cfg.prayer.sound);
     if (cfg.reminderSounds && audible.length) chime(kindOf(audible[0])); // un solo tono por tick
-    if (cfg.prayer.pauseMusic && g.show.some((r) => isPrayer(r) && r.id.endsWith(':at')) && get(media)?.playing) {
-      mediaControl('playPause');
-    }
+
     save(now);
   }, 1000);
 }

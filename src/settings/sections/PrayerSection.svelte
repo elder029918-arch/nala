@@ -5,7 +5,7 @@
 </script>
 
 <h2>Oración</h2>
-<p class="note">Las horas se calculan en este PC, sin conexión, con la ubicación de Clima. Activa la página en Ajustes → Páginas.</p>
+<p class="note">Las horas se calculan en este PC, sin conexión, con la ubicación de Clima. Activa la página en Ajustes → Páginas: con ella apagada no hay avisos ni pausa de música.</p>
 <Row label="Método" hint="Según tu país o mezquita">
   <select bind:value={form.s.prayer.method} onchange={save}>
     {#each PRAYER_METHODS as m (m.id)}<option value={m.id}>{m.label}</option>{/each}
