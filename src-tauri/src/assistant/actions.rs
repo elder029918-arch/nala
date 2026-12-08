@@ -134,7 +134,7 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
 
 /// Abre un acceso directo o una URI con el programa que Windows tenga asociado.
 #[cfg(windows)]
-fn shell_open(target: &std::ffi::OsStr) -> bool {
+pub(crate) fn shell_open(target: &std::ffi::OsStr) -> bool {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::UI::Shell::ShellExecuteW;
@@ -146,7 +146,7 @@ fn shell_open(target: &std::ffi::OsStr) -> bool {
 }
 
 #[cfg(not(windows))]
-fn shell_open(_target: &std::ffi::OsStr) -> bool {
+pub(crate) fn shell_open(_target: &std::ffi::OsStr) -> bool {
     false
 }
 

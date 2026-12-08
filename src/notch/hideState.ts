@@ -6,7 +6,9 @@ export function notchHidden(o: {
   toast: boolean;
   ocr: boolean;
   mascotReacting: boolean;
+  /** Hablando con Nala (escucha, piensa o enseña el resultado). */
+  voice: boolean;
 }): boolean {
-  if (!o.hideWhenIdle || o.open || o.toast || o.ocr || o.mascotReacting) return false;
+  if (!o.hideWhenIdle || o.open || o.toast || o.ocr || o.mascotReacting || o.voice) return false;
   return o.mode !== 'music' && o.mode !== 'lyric';
 }

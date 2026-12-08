@@ -13,6 +13,7 @@
   import CalendarSection from './sections/CalendarSection.svelte';
   import ShelfSection from './sections/ShelfSection.svelte';
   import AiSection from './sections/AiSection.svelte';
+  import VoiceSection from './sections/VoiceSection.svelte';
   import WeatherSection from './sections/WeatherSection.svelte';
   import PrayerSection from './sections/PrayerSection.svelte';
   import WidgetsSection from './sections/WidgetsSection.svelte';
@@ -41,6 +42,7 @@
     { id: 'widgets', label: 'Widgets', icon: '🧩', color: PAGE_ACCENT.widgets, component: WidgetsSection, keywords: kw('WidgetsSection') },
     { id: 'shelf', label: 'Estantería y OCR', icon: '🗂️', color: PAGE_ACCENT.shelf, component: ShelfSection, keywords: kw('ShelfSection') },
     { id: 'ai', label: 'Pregúntale a Nala', icon: '💬', color: PAGE_ACCENT.chat, component: AiSection, keywords: ['groq', ...kw('AiSection')] },
+    { id: 'voice', label: 'Voz', icon: '🎙️', color: '#bf5af2', component: VoiceSection, keywords: ['micrófono', 'oye nala', 'hablar', ...kw('VoiceSection')] },
     { id: 'hud', label: 'HUD y avisos', icon: '🔊', color: '#ff9f0a', component: HudSection, keywords: kw('HudSection') },
     { id: 'notify', label: 'Notificaciones', icon: '🔔', color: '#ff453a', component: NotifySection, keywords: kw('NotifySection') },
     { id: 'mascot', label: 'Mascota', icon: '⭐', color: '#ffd60a', component: MascotSection, keywords: kw('MascotSection') },

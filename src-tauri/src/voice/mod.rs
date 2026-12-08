@@ -179,6 +179,25 @@ pub fn act(app: &AppHandle, text: String) {
     }
 }
 
+/// Estado para Ajustes → Voz: reconocimiento local y si hay clave de Groq.
+#[derive(Serialize, Debug)]
+pub struct VoiceStatus {
+    pub speech: offline::SpeechStatus,
+    pub groq: bool,
+}
+
+#[tauri::command]
+pub fn voice_status() -> VoiceStatus {
+    VoiceStatus { speech: offline::speech_status(), groq: !key_missing() }
+}
+
+/// Abre Configuración → Voz de Windows (para instalar el paquete de voz en español).
+/// Solo esta dirección fija: el frontend no elige qué se abre.
+#[tauri::command]
+pub fn voice_open_speech_settings() {
+    crate::assistant::actions::shell_open(std::ffi::OsStr::new("ms-settings:speech"));
+}
+
 /// Registra (o cambia, o quita) el atajo de mantener para hablar según los ajustes.
 pub fn apply(app: &AppHandle) {
     use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
@@ -205,6 +224,12 @@ pub fn apply(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn voice_status_json_shape() {
+        let v = serde_json::to_value(VoiceStatus { speech: offline::SpeechStatus::NoSpanish, groq: true }).unwrap();
+        assert_eq!(v, serde_json::json!({ "speech": "noSpanish", "groq": true }));
+    }
 
     #[test]
     fn under_300_ms_is_discarded() {

@@ -12,6 +12,7 @@
   import { initClipboardStore } from './features/clipboard/store';
   import { initOcrStore } from './notch/ocrStore';
   import { initChatStore } from './features/chat/store';
+  import { initVoiceStore } from './features/voice/store';
   import { initWeatherStore } from './features/weather/store';
   import { initUpdates, initNews } from './features/updates/store';
   import { initNotifyStore } from './features/notify/store';
@@ -36,6 +37,7 @@
     initClipboardStore().catch(() => {});
     initOcrStore().catch(() => {});
     initChatStore().catch(() => {});
+    initVoiceStore().catch(() => {});
     initWeatherStore();
     initUpdates().catch(() => {});
     initNotifyStore().catch(() => {});

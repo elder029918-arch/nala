@@ -28,6 +28,8 @@
   import { update, showNews } from '../features/updates/store';
   import { notchCard } from '../features/updates/model';
   import { ocr, dismissOcr } from './ocrStore';
+  import VoicePill from './VoicePill.svelte';
+  import { voice } from '../features/voice/store';
   import { chatRequest } from '../features/chat/store';
   import { initialSwipe, swipeStep, stepPage } from './swipe';
   import { notchHidden } from './hideState';
@@ -42,6 +44,7 @@
   const MUSIC = { w: 240, h: 34, r: 17 };
   const LYRIC = { w: 360, h: 34, r: 17 };
   const TOAST = { w: 300, h: 34, r: 17 };
+  const VOICE = { w: 320, h: 36, r: 18 };
   const BASE_DURATION_MS = 280;
 
   import type { Snippet } from 'svelte';
@@ -82,10 +85,11 @@
   );
   const SHAPES = { minimal: MINIMAL, clock: CLOSED, music: MUSIC, lyric: LYRIC };
   let toast = $derived($toasts[$toasts.length - 1]);
+  let talking = $derived($voice.state !== 'idle');
   let hidden = $derived(
-    notchHidden({ hideWhenIdle: $settings.hideWhenIdle, open, mode, toast: !!toast, ocr: !!$ocr, mascotReacting: $mascotReacting }),
+    notchHidden({ hideWhenIdle: $settings.hideWhenIdle, open, mode, toast: !!toast, ocr: !!$ocr, mascotReacting: $mascotReacting, voice: talking }),
   );
-  let shape = $derived(open ? OPEN : toast ? TOAST : SHAPES[mode]);
+  let shape = $derived(open ? OPEN : talking ? VOICE : toast ? TOAST : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
   let card = $derived(notchCard({ update: !!$update, news: $showNews, typing: $typing, pageId: page?.id ?? '' }));
 
@@ -201,7 +205,7 @@
   >
     {#if open}
       <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" style:--accent={PAGE_ACCENT[page?.id ?? ''] ?? '#ffffff'} onwheel={onWheel}>
-        {#if toast}<ToastPill {toast} strip />{/if}
+        {#if talking}<VoicePill view={$voice} strip />{:else if toast}<ToastPill {toast} strip />{/if}
         {#if $ocr}
           <OcrCard />
         {:else if shouldShowStartupCard($settings)}
@@ -236,7 +240,9 @@
       </div>
     {:else}
       <div class="compact" style:font-size="{12 * scale}px">
-        {#if toast}
+        {#if talking}
+          <VoicePill view={$voice} />
+        {:else if toast}
           <ToastPill {toast} />
         {:else if mode === 'lyric'}
           <LyricPill />
