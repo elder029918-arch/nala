@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { IDLE, voiceActive, voiceStep } from './model';
+import { IDLE, STUCK_MS, voiceActive, voiceStep } from './model';
 
 describe('voz en el notch', () => {
   it('listening muestra el nivel', () => {
@@ -25,5 +25,12 @@ describe('voz en el notch', () => {
     expect(voiceActive(e, 3999)).toBe(true);
     expect(voiceActive(e, 4000)).toBe(false);
     expect(voiceStep(e, { state: 'idle' }, 1)).toEqual(IDLE);
+  });
+  it('si dejan de llegar eventos, escuchando/pensando caduca a los 45 s', () => {
+    const l = voiceStep(IDLE, { state: 'listening', level: 0.1 }, 1000);
+    expect(voiceActive(l, 1000 + STUCK_MS - 1)).toBe(true);
+    expect(voiceActive(l, 1000 + STUCK_MS)).toBe(false);
+    const t = voiceStep(IDLE, { state: 'thinking' }, 0);
+    expect(voiceActive(t, STUCK_MS)).toBe(false);
   });
 });

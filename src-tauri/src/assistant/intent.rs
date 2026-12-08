@@ -58,15 +58,23 @@ pub fn parse_intent(text: &str) -> Intent {
         if let Some(num) = n.split(' ').find_map(|w| w.parse::<u32>().ok()) {
             return Intent::Volume(VolumeAction::Set(num.min(100) as u8));
         }
-        if n.starts_with("sube") || n.contains("mas volumen") {
+        if n.contains("maximo") || n.contains("tope") {
+            return Intent::Volume(VolumeAction::Set(100));
+        }
+        if n.contains("minimo") {
+            return Intent::Volume(VolumeAction::Set(0));
+        }
+        if n.starts_with("sube") || n.contains("mas volumen") || n.contains("mas alto") {
             return Intent::Volume(VolumeAction::Up);
         }
-        if n.starts_with("baja") || n.contains("menos volumen") {
+        if n.starts_with("baja") || n.contains("menos volumen") || n.contains("mas bajo") {
             return Intent::Volume(VolumeAction::Down);
         }
         if n.contains("silencio") || n.contains("silencia") || n.contains("mute") {
             return Intent::Volume(VolumeAction::Mute);
         }
+        // Una frase de volumen que no entiendo nunca debe acabar buscando música.
+        return chat();
     }
     match n {
         "pausa" | "pausar" | "para" | "para la musica" | "deten la musica" | "pausa la musica" | "stop" => {
@@ -125,6 +133,12 @@ mod tests {
         assert_eq!(parse_intent("sube el volumen"), Volume(VolumeAction::Up));
         assert_eq!(parse_intent("baja el volumen"), Volume(VolumeAction::Down));
         assert_eq!(parse_intent("volumen al 40"), Volume(VolumeAction::Set(40)));
+        assert_eq!(parse_intent("pon el volumen al máximo"), Volume(VolumeAction::Set(100)));
+        assert_eq!(parse_intent("pon el volumen a tope"), Volume(VolumeAction::Set(100)));
+        assert_eq!(parse_intent("pon el volumen al mínimo"), Volume(VolumeAction::Set(0)));
+        assert_eq!(parse_intent("pon el volumen más alto"), Volume(VolumeAction::Up));
+        assert_eq!(parse_intent("pon el volumen más bajo"), Volume(VolumeAction::Down));
+        assert!(!matches!(parse_intent("pon el volumen bonito"), PlayMusic(_)), "una frase de volumen nunca busca música");
         assert_eq!(parse_intent("volumen al 300 %"), Volume(VolumeAction::Set(100)));
         assert_eq!(parse_intent("silencio"), Volume(VolumeAction::Mute));
     }

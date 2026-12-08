@@ -19,7 +19,8 @@ pub fn offline_phrases(apps: &[String]) -> Vec<String> {
     ];
     let mut out: Vec<String> = FIXED.iter().map(|s| s.to_string()).collect();
     let mut opened = 0;
-    for app in apps {
+    // Las apps conocidas primero: con muchas apps, el tope no debe dejar fuera a Spotify o WhatsApp.
+    for app in &crate::remote::favorite_apps(apps, apps.len()) {
         if opened == MAX_APPS {
             break;
         }
@@ -47,6 +48,25 @@ pub const WAKE: &str = "oye nala";
 /// Primer idioma español instalado para el reconocimiento (etiquetas BCP-47).
 pub fn pick_spanish(tags: &[String]) -> Option<String> {
     tags.iter().find(|t| t.to_lowercase().starts_with("es")).cloned()
+}
+
+/// Confianza del reconocedor de Windows (sin depender de WinRT en los tests).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Confidence {
+    Rejected,
+    Low,
+    Medium,
+    High,
+}
+
+/// ¿Se acepta un resultado? La escucha continua ("oye Nala") exige confianza alta:
+/// un falso positivo grabaría la sala. Con la tecla pulsada basta confianza media.
+pub fn confident_enough(wake: bool, c: Confidence) -> bool {
+    match c {
+        Confidence::High => true,
+        Confidence::Medium => !wake,
+        _ => false,
+    }
 }
 
 /// Estado del reconocimiento de Windows para Ajustes → Voz.
@@ -149,12 +169,17 @@ mod win {
     }
 
     /// Texto reconocido con confianza suficiente.
-    fn accepted(res: &SpeechRecognitionResult) -> Option<String> {
+    fn accepted(res: &SpeechRecognitionResult, wake: bool) -> Option<String> {
         if res.Status().ok()? != SpeechRecognitionResultStatus::Success {
             return None;
         }
-        let conf = res.Confidence().ok()?;
-        if conf == SpeechRecognitionConfidence::Rejected || conf == SpeechRecognitionConfidence::Low {
+        let conf = match res.Confidence().ok()? {
+            SpeechRecognitionConfidence::High => Confidence::High,
+            SpeechRecognitionConfidence::Medium => Confidence::Medium,
+            SpeechRecognitionConfidence::Low => Confidence::Low,
+            _ => Confidence::Rejected,
+        };
+        if !confident_enough(wake, conf) {
             return None;
         }
         let text = res.Text().ok()?.to_string();
@@ -168,7 +193,7 @@ mod win {
             let _ = t.SetEndSilenceTimeout(TimeSpan { Duration: 12 * SECOND / 10 });
         }
         let res = r.RecognizeAsync().ok()?.join().ok()?;
-        accepted(&res)
+        accepted(&res, false)
     }
 
     struct Listening {
@@ -192,7 +217,7 @@ mod win {
             SpeechContinuousRecognitionSession,
             SpeechContinuousRecognitionResultGeneratedEventArgs,
         >::new(move |_, args| {
-            if let Some(text) = args.as_ref().and_then(|a| a.Result().ok()).and_then(|r| accepted(&r)) {
+            if let Some(text) = args.as_ref().and_then(|a| a.Result().ok()).and_then(|r| accepted(&r, true)) {
                 crate::voice::on_wake(&handle, &text);
             }
             Ok(())
@@ -280,6 +305,25 @@ mod tests {
         sorted.sort();
         sorted.dedup();
         assert_eq!(sorted.len(), p.len());
+    }
+
+    #[test]
+    fn wake_needs_high_confidence_but_shortcut_accepts_medium() {
+        assert!(!confident_enough(true, Confidence::Medium));
+        assert!(confident_enough(true, Confidence::High));
+        assert!(confident_enough(false, Confidence::Medium));
+        assert!(!confident_enough(false, Confidence::Low));
+        assert!(!confident_enough(false, Confidence::Rejected));
+    }
+
+    #[test]
+    fn popular_apps_make_the_cut_even_late_in_the_alphabet() {
+        let mut apps: Vec<String> = (0..100).map(|i| format!("App {i:03}")).collect();
+        apps.push("WhatsApp".into());
+        apps.push("Spotify".into());
+        let p = offline_phrases(&apps);
+        assert!(p.contains(&"abre spotify".to_string()));
+        assert!(p.contains(&"abre whatsapp".to_string()));
     }
 
     #[test]

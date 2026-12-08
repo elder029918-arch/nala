@@ -76,7 +76,7 @@ pub fn apps_index(refresh: bool) -> Vec<AppEntry> {
     let m = INDEX.get_or_init(|| Mutex::new(Vec::new()));
     let mut g = m.lock().unwrap();
     if refresh || g.is_empty() {
-        *g = super::apps::scan_start_menu();
+        *g = super::apps::merge_apps(super::apps::scan_start_menu(), super::apps::scan_packaged());
     }
     g.clone()
 }

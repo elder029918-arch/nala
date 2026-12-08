@@ -58,12 +58,106 @@ pub fn scan_start_menu() -> Vec<AppEntry> {
     out
 }
 
+/// Junta los accesos directos con las apps empaquetadas del menú Inicio (Store):
+/// gana el acceso directo si el nombre coincide; sin desinstaladores; orden alfabético.
+pub fn merge_apps(lnk: Vec<AppEntry>, packaged: Vec<AppEntry>) -> Vec<AppEntry> {
+    let mut out = lnk;
+    for p in packaged {
+        let low = normalize(&p.name);
+        if low.is_empty() || low.contains("uninstall") || low.contains("desinstalar") {
+            continue;
+        }
+        if !out.iter().any(|a| normalize(&a.name) == low) {
+            out.push(p);
+        }
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    out
+}
+
+/// Apps de la carpeta "Aplicaciones" del menú Inicio (incluye las de la Store, que no tienen
+/// acceso directo). Se abren con `shell:AppsFolder\<id>`, nunca con rutas dictadas.
+pub fn scan_packaged() -> Vec<AppEntry> {
+    #[cfg(windows)]
+    {
+        std::thread::spawn(win::apps_folder).join().unwrap_or_default()
+    }
+    #[cfg(not(windows))]
+    {
+        Vec::new()
+    }
+}
+
+#[cfg(windows)]
+mod win {
+    use super::AppEntry;
+    use std::path::PathBuf;
+    use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_APARTMENTTHREADED};
+    use windows::Win32::UI::Shell::{
+        BHID_EnumItems, FOLDERID_AppsFolder, IEnumShellItems, IShellItem, SHGetKnownFolderItem, KF_FLAG_DEFAULT,
+        SIGDN, SIGDN_NORMALDISPLAY, SIGDN_PARENTRELATIVEPARSING,
+    };
+
+    fn name(item: &IShellItem, kind: SIGDN) -> Option<String> {
+        unsafe {
+            let p = item.GetDisplayName(kind).ok()?;
+            let s = p.to_string().ok();
+            CoTaskMemFree(Some(p.0 as *const _));
+            s
+        }
+    }
+
+    pub fn apps_folder() -> Vec<AppEntry> {
+        let mut out = Vec::new();
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let Ok(folder) = SHGetKnownFolderItem::<IShellItem>(&FOLDERID_AppsFolder, KF_FLAG_DEFAULT, None) else {
+                return out;
+            };
+            let Ok(items) = folder.BindToHandler::<_, IEnumShellItems>(None, &BHID_EnumItems) else { return out };
+            loop {
+                let mut slot = [None];
+                if items.Next(&mut slot, None).is_err() {
+                    break;
+                }
+                let Some(item) = slot[0].take() else { break };
+                if let (Some(n), Some(id)) = (name(&item, SIGDN_NORMALDISPLAY), name(&item, SIGDN_PARENTRELATIVEPARSING)) {
+                    out.push(AppEntry { name: n, path: PathBuf::from(format!(r"shell:AppsFolder\{id}")) });
+                }
+            }
+        }
+        out
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn apps(names: &[&str]) -> Vec<AppEntry> {
         names.iter().map(|n| AppEntry { name: n.to_string(), path: PathBuf::from(format!("{n}.lnk")) }).collect()
+    }
+
+    #[test]
+    #[ignore = "lee la carpeta Aplicaciones real de Windows"]
+    fn real_apps_folder_lists_calculator() {
+        let p = scan_packaged();
+        println!("{} apps; calc = {:?}", p.len(), p.iter().find(|a| a.name.to_lowercase().contains("calcul")));
+        assert!(!p.is_empty());
+    }
+
+    #[test]
+    fn packaged_apps_join_the_index_without_duplicates() {
+        let lnk = apps(&["Spotify", "Zoom"]);
+        let pkg = vec![
+            AppEntry { name: "Calculadora".into(), path: PathBuf::from(r"shell:AppsFolder\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App") },
+            AppEntry { name: "spotify".into(), path: PathBuf::from(r"shell:AppsFolder\Spotify!App") },
+            AppEntry { name: "Desinstalar algo".into(), path: PathBuf::from(r"shell:AppsFolder\x") },
+        ];
+        let m = merge_apps(lnk, pkg);
+        let names: Vec<&str> = m.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, vec!["Calculadora", "Spotify", "Zoom"]);
+        assert_eq!(m[1].path, PathBuf::from("Spotify.lnk"), "gana el acceso directo");
     }
 
     #[test]

@@ -73,18 +73,43 @@ pub fn begin(app: &AppHandle, end_on_silence: bool) {
     exclusive(app, move |app, stop| session(app, stop, end_on_silence));
 }
 
-/// Corre `f` en su hilo si no hay otra sesión de voz; marca la sesión como ocupada.
-fn exclusive(app: &AppHandle, f: impl FnOnce(&AppHandle, &AtomicBool) + Send + 'static) {
-    if BUSY.swap(true, Ordering::SeqCst) {
-        return;
+/// Sesión de voz en curso. Al soltarse (también si el hilo entra en pánico) libera la voz,
+/// y tras un pánico avisa al notch para que no se quede en "Escuchando…".
+struct Session {
+    stop: Arc<AtomicBool>,
+    app: Option<AppHandle>,
+}
+
+impl Session {
+    fn claim(app: Option<AppHandle>) -> Option<Session> {
+        if BUSY.swap(true, Ordering::SeqCst) {
+            return None;
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        *STOP.lock().unwrap_or_else(|e| e.into_inner()) = Some(stop.clone());
+        Some(Session { stop, app })
     }
-    let stop = Arc::new(AtomicBool::new(false));
-    *STOP.lock().unwrap() = Some(stop.clone());
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            if let Some(app) = &self.app {
+                emit(app, VoiceEvent::error("Algo salió mal; inténtalo de nuevo"));
+            }
+        }
+        *STOP.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        BUSY.store(false, Ordering::SeqCst);
+    }
+}
+
+/// Corre `f` en su hilo si no hay otra sesión de voz.
+fn exclusive(app: &AppHandle, f: impl FnOnce(&AppHandle, &AtomicBool) + Send + 'static) {
+    let Some(session) = Session::claim(Some(app.clone())) else { return };
     let app = app.clone();
     std::thread::spawn(move || {
-        f(&app, &stop);
-        *STOP.lock().unwrap() = None;
-        BUSY.store(false, Ordering::SeqCst);
+        f(&app, &session.stop);
+        drop(session);
     });
 }
 
@@ -114,7 +139,7 @@ fn offline_recently() -> bool {
 
 /// Se soltó la tecla: termina la grabación en curso.
 pub fn end() {
-    if let Some(stop) = STOP.lock().unwrap().as_ref() {
+    if let Some(stop) = STOP.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         stop.store(true, Ordering::Relaxed);
     }
 }
@@ -237,6 +262,20 @@ mod tests {
     fn voice_status_json_shape() {
         let v = serde_json::to_value(VoiceStatus { speech: offline::SpeechStatus::NoSpanish, groq: true }).unwrap();
         assert_eq!(v, serde_json::json!({ "speech": "noSpanish", "groq": true }));
+    }
+
+    #[test]
+    fn a_panicking_session_frees_the_voice() {
+        let guard = Session::claim(None).expect("libre");
+        assert!(busy());
+        assert!(Session::claim(None).is_none(), "solo una sesión a la vez");
+        let r = std::thread::spawn(move || {
+            let _g = guard;
+            panic!("fallo dentro de la sesión");
+        })
+        .join();
+        assert!(r.is_err());
+        assert!(!busy(), "tras un pánico se puede volver a hablar");
     }
 
     #[test]
