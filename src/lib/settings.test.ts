@@ -7,3 +7,15 @@ test('valores por defecto iguales a los de Rust', () => {
   expect(defaultSettings.mascot).toEqual(defaultMascotSettings);
   expect(defaultMascotSettings.idleMinutes).toBe(2);
 });
+
+it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widgets', () => {
+  const ids = defaultSettings.pages.map((p) => p.id);
+  expect(ids).toEqual(['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home']);
+  expect(defaultSettings.pages.find((p) => p.id === 'prayer')?.enabled).toBe(false);
+  expect(defaultSettings.location).toBeNull();
+  expect(defaultSettings.weather.unit).toBe('c');
+  expect(defaultSettings.prayer).toEqual({ method: 'mwl', asr: 'shafi', remind: 'atTime', sound: true, pauseMusic: false });
+  expect(defaultSettings.widgets.slots).toEqual(['sky', 'battery']);
+  expect(defaultSettings.widgets.clocks).toEqual(['America/New_York', 'Europe/Madrid']);
+  expect(defaultSettings.widgets.countdown).toEqual({ target: 'newYear', date: '', label: '' });
+});

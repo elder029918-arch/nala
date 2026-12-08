@@ -5,6 +5,7 @@ mod calendar;
 mod clipboard;
 mod hud;
 mod fx;
+mod location;
 mod lyrics;
 mod media;
 mod notch;
@@ -13,6 +14,7 @@ mod presence;
 mod settings;
 mod store;
 mod tray;
+mod weather;
 mod windows_mgr;
 
 use std::sync::Mutex;
@@ -72,7 +74,10 @@ pub fn run() {
             ai::ai_clear_key,
             ai::ai_chat,
             ai::ai_cancel,
-            fx::fx_rates
+            fx::fx_rates,
+            weather::weather_search,
+            weather::weather_get,
+            location::locate_me
         ])
         .setup(|app| {
             settings::sync_autostart_from_system(app.handle());

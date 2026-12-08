@@ -82,6 +82,39 @@ export interface AiSettings {
   model: string;
 }
 
+export interface Location {
+  name: string;
+  country: string;
+  lat: number;
+  lon: number;
+  /** Zona horaria IANA. */
+  timezone: string;
+}
+
+export type PrayerMethodId =
+  | 'mwl' | 'isna' | 'ummAlQura' | 'egypt' | 'karachi' | 'kemenag' | 'jakim'
+  | 'muis' | 'diyanet' | 'uoif' | 'tehran' | 'russia' | 'gulf';
+
+export interface PrayerSettings {
+  method: PrayerMethodId;
+  asr: 'shafi' | 'hanafi';
+  remind: 'atTime' | 'tenBefore' | 'off';
+  sound: boolean;
+  pauseMusic: boolean;
+}
+
+export type WidgetKind = 'battery' | 'water' | 'tasks' | 'week' | 'prayer' | 'focus' | 'clocks' | 'moon' | 'countdown' | 'sky';
+
+export interface WidgetSettings {
+  slots: [WidgetKind, WidgetKind];
+  clocks: [string, string];
+  countdown: {
+    target: 'newYear' | 'christmas' | 'ramadan' | 'eidFitr' | 'eidAdha' | 'custom';
+    date: string;
+    label: string;
+  };
+}
+
 export const AI_MODELS = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
 export interface Settings {
@@ -114,6 +147,10 @@ export interface Settings {
   shelf: ShelfSettings;
   clipboard: ClipboardSettings;
   ai: AiSettings;
+  location: Location | null;
+  weather: { unit: 'c' | 'f' };
+  prayer: PrayerSettings;
+  widgets: WidgetSettings;
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -160,7 +197,9 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
-  pages: ['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'shelf', 'home'].map((id) => ({ id, enabled: true })),
+  pages: ['chat', 'music', 'pomodoro', 'todo', 'water', 'calendar', 'weather', 'widgets', 'prayer', 'shelf', 'home'].map(
+    (id) => ({ id, enabled: id !== 'prayer' }),
+  ),
   pageIcons: true,
   showClock: true,
   music: { ...defaultMusicSettings },
@@ -173,6 +212,14 @@ export const defaultSettings: Settings = {
   shelf: { clearOnStart: false },
   clipboard: { enabled: true, remember: false },
   ai: { provider: 'groq', model: 'llama-3.3-70b-versatile' },
+  location: null,
+  weather: { unit: 'c' },
+  prayer: { method: 'mwl', asr: 'shafi', remind: 'atTime', sound: true, pauseMusic: false },
+  widgets: {
+    slots: ['sky', 'battery'],
+    clocks: ['America/New_York', 'Europe/Madrid'],
+    countdown: { target: 'newYear', date: '', label: '' },
+  },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

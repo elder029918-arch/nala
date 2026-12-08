@@ -90,8 +90,106 @@ pub struct PageEntry {
     pub enabled: bool,
 }
 
+/// Páginas conocidas en su orden por defecto, con si vienen activadas.
+const KNOWN_PAGES: [(&str, bool); 11] = [
+    ("chat", true),
+    ("music", true),
+    ("pomodoro", true),
+    ("todo", true),
+    ("water", true),
+    ("calendar", true),
+    ("weather", true),
+    ("widgets", true),
+    ("prayer", false),
+    ("shelf", true),
+    ("home", true),
+];
+
 fn default_pages() -> Vec<PageEntry> {
-    ["chat", "music", "pomodoro", "todo", "water", "calendar", "shelf", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
+    KNOWN_PAGES.iter().map(|(id, enabled)| PageEntry { id: (*id).into(), enabled: *enabled }).collect()
+}
+
+/// Ubicación compartida por clima, oración y widgets.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Location {
+    pub name: String,
+    #[serde(default)]
+    pub country: String,
+    pub lat: f64,
+    pub lon: f64,
+    /// Zona horaria IANA (p. ej. "Europe/Madrid").
+    pub timezone: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WeatherSettings {
+    /// "c" o "f".
+    pub unit: String,
+}
+
+impl Default for WeatherSettings {
+    fn default() -> Self {
+        Self { unit: "c".into() }
+    }
+}
+
+pub const PRAYER_METHODS: [&str; 13] =
+    ["mwl", "isna", "ummAlQura", "egypt", "karachi", "kemenag", "jakim", "muis", "diyanet", "uoif", "tehran", "russia", "gulf"];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PrayerSettings {
+    pub method: String,
+    /// "shafi" o "hanafi".
+    pub asr: String,
+    /// "atTime", "tenBefore" u "off".
+    pub remind: String,
+    pub sound: bool,
+    pub pause_music: bool,
+}
+
+impl Default for PrayerSettings {
+    fn default() -> Self {
+        Self { method: "mwl".into(), asr: "shafi".into(), remind: "atTime".into(), sound: true, pause_music: false }
+    }
+}
+
+pub const WIDGET_KINDS: [&str; 10] = ["battery", "water", "tasks", "week", "prayer", "focus", "clocks", "moon", "countdown", "sky"];
+pub const COUNTDOWN_TARGETS: [&str; 6] = ["newYear", "christmas", "ramadan", "eidFitr", "eidAdha", "custom"];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct CountdownSettings {
+    pub target: String,
+    /// `YYYY-MM-DD` para la fecha propia.
+    pub date: String,
+    pub label: String,
+}
+
+impl Default for CountdownSettings {
+    fn default() -> Self {
+        Self { target: "newYear".into(), date: String::new(), label: String::new() }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct WidgetSettings {
+    pub slots: [String; 2],
+    pub clocks: [String; 2],
+    pub countdown: CountdownSettings,
+}
+
+impl Default for WidgetSettings {
+    fn default() -> Self {
+        Self {
+            slots: ["sky".into(), "battery".into()],
+            clocks: ["America/New_York".into(), "Europe/Madrid".into()],
+            countdown: CountdownSettings::default(),
+        }
+    }
 }
 
 /// Valores permitidos de "mostrar letras antes" (ms).
@@ -278,6 +376,10 @@ pub struct Settings {
     pub shelf: ShelfSettings,
     pub clipboard: ClipboardSettings,
     pub ai: AiSettings,
+    pub location: Option<Location>,
+    pub weather: WeatherSettings,
+    pub prayer: PrayerSettings,
+    pub widgets: WidgetSettings,
 }
 
 impl Default for Settings {
@@ -312,6 +414,10 @@ impl Default for Settings {
             shelf: ShelfSettings::default(),
             clipboard: ClipboardSettings::default(),
             ai: AiSettings::default(),
+            location: None,
+            weather: WeatherSettings::default(),
+            prayer: PrayerSettings::default(),
+            widgets: WidgetSettings::default(),
         }
     }
 }
@@ -356,7 +462,41 @@ pub fn sanitize(mut s: Settings) -> Settings {
     }
     let mut seen = std::collections::HashSet::new();
     s.pages.retain(|p| seen.insert(p.id.clone()));
+    for (id, enabled) in KNOWN_PAGES {
+        if !seen.contains(id) {
+            s.pages.push(PageEntry { id: id.into(), enabled });
+        }
+    }
+    sanitize_phase6(&mut s);
     s
+}
+
+fn sanitize_phase6(s: &mut Settings) {
+    let bad_location = s.location.as_ref().is_some_and(|l| {
+        !(l.lat.is_finite() && l.lon.is_finite() && (-90.0..=90.0).contains(&l.lat) && (-180.0..=180.0).contains(&l.lon))
+            || l.timezone.trim().is_empty()
+    });
+    if bad_location {
+        s.location = None;
+    }
+    let fix = |v: &mut String, allowed: &[&str], default: &str| {
+        if !allowed.contains(&v.as_str()) {
+            *v = default.into();
+        }
+    };
+    fix(&mut s.weather.unit, &["c", "f"], "c");
+    fix(&mut s.prayer.method, &PRAYER_METHODS, "mwl");
+    fix(&mut s.prayer.asr, &["shafi", "hanafi"], "shafi");
+    fix(&mut s.prayer.remind, &["atTime", "tenBefore", "off"], "atTime");
+    let d = WidgetSettings::default();
+    for i in 0..2 {
+        fix(&mut s.widgets.slots[i], &WIDGET_KINDS, &d.slots[i]);
+        if s.widgets.clocks[i].trim().is_empty() {
+            s.widgets.clocks[i] = d.clocks[i].clone();
+        }
+    }
+    fix(&mut s.widgets.countdown.target, &COUNTDOWN_TARGETS, "newYear");
+    s.widgets.countdown.label = s.widgets.countdown.label.chars().take(40).collect();
 }
 
 /// Carpeta de datos: %APPDATA%\Nala (se crea si no existe).
@@ -526,7 +666,7 @@ mod tests {
             PageEntry { id: "home".into(), enabled: true },
         ];
         let out = sanitize(s).pages;
-        assert_eq!(out.len(), 2);
+        assert_eq!(out.iter().filter(|p| p.id == "music").count(), 1);
         assert_eq!(out[0], PageEntry { id: "music".into(), enabled: true });
     }
 
@@ -601,9 +741,59 @@ mod tests {
         assert_eq!(s.calendar, CalendarSettings { ical_url: String::new(), week_start: WeekStart::Monday, reminder_min: 10 });
         assert!(s.reminder_sounds);
         let ids: Vec<_> = s.pages.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids, ["chat", "music", "pomodoro", "todo", "water", "calendar", "shelf", "home"]);
+        assert_eq!(ids, ["chat", "music", "pomodoro", "todo", "water", "calendar", "weather", "widgets", "prayer", "shelf", "home"]);
+        assert!(!s.pages.iter().find(|p| p.id == "prayer").unwrap().enabled, "oración apagada por defecto");
         let mut c = Settings::default();
         c.calendar.reminder_min = 500;
         assert_eq!(sanitize(c).calendar.reminder_min, 120);
+    }
+
+    #[test]
+    fn phase6_defaults() {
+        let s = Settings::default();
+        assert_eq!(s.location, None);
+        assert_eq!(s.weather.unit, "c");
+        assert_eq!((s.prayer.method.as_str(), s.prayer.asr.as_str(), s.prayer.remind.as_str()), ("mwl", "shafi", "atTime"));
+        assert!(s.prayer.sound && !s.prayer.pause_music);
+        assert_eq!(s.widgets.slots, ["sky".to_string(), "battery".to_string()]);
+        assert_eq!(s.widgets.clocks, ["America/New_York".to_string(), "Europe/Madrid".to_string()]);
+        assert_eq!(s.widgets.countdown.target, "newYear");
+    }
+
+    #[test]
+    fn phase6_invalid_values_fall_back() {
+        let mut s = Settings::default();
+        s.location = Some(Location { name: "X".into(), country: "".into(), lat: 200.0, lon: 0.0, timezone: "UTC".into() });
+        s.weather.unit = "k".into();
+        s.prayer.method = "otro".into();
+        s.prayer.asr = "x".into();
+        s.prayer.remind = "x".into();
+        s.widgets.slots = ["nada".into(), "moon".into()];
+        s.widgets.clocks = ["".into(), "Asia/Tokyo".into()];
+        s.widgets.countdown.target = "x".into();
+        let s = sanitize(s);
+        assert_eq!(s.location, None);
+        assert_eq!(s.weather.unit, "c");
+        assert_eq!((s.prayer.method.as_str(), s.prayer.asr.as_str(), s.prayer.remind.as_str()), ("mwl", "shafi", "atTime"));
+        assert_eq!(s.widgets.slots, ["sky".to_string(), "moon".to_string()]);
+        assert_eq!(s.widgets.clocks, ["America/New_York".to_string(), "Asia/Tokyo".to_string()]);
+        assert_eq!(s.widgets.countdown.target, "newYear");
+        let mut t = Settings::default();
+        t.location = Some(Location { name: "X".into(), country: "".into(), lat: 10.0, lon: 10.0, timezone: " ".into() });
+        assert_eq!(sanitize(t).location, None, "sin zona horaria");
+    }
+
+    #[test]
+    fn old_page_list_gets_new_pages_with_their_default() {
+        let d = tempdir().unwrap();
+        let old = r#"{"pages":[{"id":"music","enabled":true},{"id":"home","enabled":false}]}"#;
+        fs::write(d.path().join("settings.json"), old).unwrap();
+        let s = load_from(d.path());
+        assert_eq!(s.pages[0], PageEntry { id: "music".into(), enabled: true });
+        assert_eq!(s.pages[1], PageEntry { id: "home".into(), enabled: false });
+        let get = |id: &str| s.pages.iter().find(|p| p.id == id).cloned().unwrap();
+        assert!(get("weather").enabled && get("widgets").enabled && get("chat").enabled);
+        assert!(!get("prayer").enabled);
+        assert_eq!(s.pages.len(), 11);
     }
 }
