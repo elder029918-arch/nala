@@ -60,8 +60,7 @@ paquete "sparse" firmado con un certificado tuyo:
 
 ## Activar las actualizaciones (tu parte)
 
-1. Genera la clave: `npx tauri signer generate -w %USERPROFILE%\.tauri
-ala.key` (guarda la
+1. Genera la clave: `npx tauri signer generate -w %USERPROFILE%\.tauri\nala.key` (guarda la
    contraseña; sin ella no podrás publicar más versiones).
 2. Copia la clave pública (el contenido de `nala.key.pub`) en `src-tauri/updater.pub`.
 3. Antes de `npm run release`, define `TAURI_SIGNING_PRIVATE_KEY` (ruta o contenido de `nala.key`) y
