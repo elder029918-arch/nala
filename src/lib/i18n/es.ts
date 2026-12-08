@@ -48,6 +48,11 @@ export const es = {
   todoDelete: 'Borrar',
   todoEmpty: 'Nada pendiente hoy',
   todoDoneToday: 'Hechas hoy: {n}',
+  waterDrank: 'Bebí',
+  waterRefilled: 'Rellené',
+  waterSnooze: 'Posponer',
+  waterNext: 'Próximo aviso: {time}',
+  waterBest: 'Mejor día: {day} ({liters} L)',
 } as const;
 
 export type TextKey = keyof typeof es;
