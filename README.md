@@ -21,15 +21,27 @@ cargo test --manifest-path src-tauri/Cargo.toml   # tests de Rust
 npm run release        # tests + build + release/NalaSetup.exe
 ```
 
+## Funciones
+
+- **Fase 1:** notch arriba de la pantalla (tamaños, monitor, pegado o flotante, oculto a pantalla
+  completa), mascota que saluda al iniciar, se asoma cuando te levantas, se duerme y te saluda al
+  volver, reacciones de batería, arranque con Windows.
+- **Fase 2:** música de cualquier app con controles multimedia de Windows (carátula, progreso,
+  anterior/pausa/siguiente), letras sincronizadas con píldora en vivo, páginas ordenables con
+  iconos, HUD de volumen, brillo, Bloq Mayús e idioma del teclado, y avisos de batería, Wi‑Fi e
+  internet y auriculares Bluetooth.
+
 ## Instalar
 
 `npm run release` deja el instalador en `release/NalaSetup.exe`. Se instala solo para tu usuario
-(sin pedir administrador) en `%LOCALAPPDATA%\Programs\Nala\nala.exe`. El arranque con Windows se
-activa desde la tarjeta inicial o en Ajustes → General (clic derecho en el notch o icono de la bandeja).
+(sin pedir administrador) en `%LOCALAPPDATA%\Nala\nala.exe`. El arranque con Windows se activa
+desde la tarjeta inicial o en Ajustes → General (clic derecho en el notch o icono de la bandeja).
 
 ## Datos
 
-Nala guarda sus ajustes y datos en `%APPDATA%\Nala\`. No envía telemetría.
+Nala guarda sus ajustes y datos en `%APPDATA%\Nala\` (las letras descargadas en
+`%APPDATA%\Nala\lyrics\`). No envía telemetría. La única red que usa es
+[LRCLIB](https://lrclib.net), para buscar letras con el título, artista, disco y duración de la canción.
 
 ## Limitaciones conocidas
 
