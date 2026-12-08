@@ -10,3 +10,9 @@
 <Row label="Tu nombre" hint="La mascota te saluda con él">
   <input type="text" maxlength="24" bind:value={form.s.userName} onchange={save} />
 </Row>
+<Row label="Fecha y hora" hint="El reloj junto al anillo de estado">
+  <input type="checkbox" bind:checked={form.s.showClock} onchange={save} />
+</Row>
+<Row label="Iconos de página" hint="Muestra el icono al pasar por los puntos de página">
+  <input type="checkbox" bind:checked={form.s.pageIcons} onchange={save} />
+</Row>

@@ -81,6 +81,61 @@ impl Default for MascotSettings {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PageEntry {
+    pub id: String,
+    pub enabled: bool,
+}
+
+fn default_pages() -> Vec<PageEntry> {
+    ["music", "home"].iter().map(|id| PageEntry { id: (*id).into(), enabled: true }).collect()
+}
+
+/// Valores permitidos de "mostrar letras antes" (ms).
+pub const LYRICS_LEAD_STEPS: [u32; 4] = [0, 300, 600, 1000];
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MusicSettings {
+    pub enabled: bool,
+    pub lyrics: bool,
+    pub lyrics_pill: bool,
+    pub lyrics_lead_ms: u32,
+}
+
+impl Default for MusicSettings {
+    fn default() -> Self {
+        Self { enabled: true, lyrics: true, lyrics_pill: true, lyrics_lead_ms: 0 }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct HudSettings {
+    pub volume: bool,
+    pub brightness: bool,
+    pub caps_lock: bool,
+    pub keyboard_layout: bool,
+    pub battery: bool,
+    pub wifi: bool,
+    pub bluetooth: bool,
+}
+
+impl Default for HudSettings {
+    fn default() -> Self {
+        Self {
+            volume: true,
+            brightness: true,
+            caps_lock: true,
+            keyboard_layout: true,
+            battery: true,
+            wifi: true,
+            bluetooth: true,
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
@@ -100,6 +155,11 @@ pub struct Settings {
     pub glass_tint: String,
     pub ring: Ring,
     pub mascot: MascotSettings,
+    pub pages: Vec<PageEntry>,
+    pub page_icons: bool,
+    pub show_clock: bool,
+    pub music: MusicSettings,
+    pub hud: HudSettings,
 }
 
 impl Default for Settings {
@@ -121,6 +181,11 @@ impl Default for Settings {
             glass_tint: DEFAULT_TINT.into(),
             ring: Ring::Battery,
             mascot: MascotSettings::default(),
+            pages: default_pages(),
+            page_icons: true,
+            show_clock: true,
+            music: MusicSettings::default(),
+            hud: HudSettings::default(),
         }
     }
 }
@@ -140,6 +205,11 @@ pub fn sanitize(mut s: Settings) -> Settings {
     if !is_hex_color(&s.glass_tint) {
         s.glass_tint = DEFAULT_TINT.into();
     }
+    let lead = s.music.lyrics_lead_ms;
+    s.music.lyrics_lead_ms =
+        *LYRICS_LEAD_STEPS.iter().rev().min_by_key(|v| (**v as i64 - lead as i64).abs()).unwrap();
+    let mut seen = std::collections::HashSet::new();
+    s.pages.retain(|p| seen.insert(p.id.clone()));
     s
 }
 
@@ -290,5 +360,42 @@ mod tests {
     fn size_scales() {
         assert_eq!(NotchSize::ExtraLarge.scale(), 1.5);
         assert_eq!(NotchSize::Medium.scale(), 1.15);
+    }
+
+    #[test]
+    fn lead_ms_snaps_to_allowed() {
+        let mut s = Settings::default();
+        for (input, want) in [(450, 600), (5000, 1000), (0, 0), (100, 0), (310, 300)] {
+            s.music.lyrics_lead_ms = input;
+            assert_eq!(sanitize(s.clone()).music.lyrics_lead_ms, want, "entrada {input}");
+        }
+    }
+
+    #[test]
+    fn duplicate_pages_removed() {
+        let mut s = Settings::default();
+        s.pages = vec![
+            PageEntry { id: "music".into(), enabled: true },
+            PageEntry { id: "music".into(), enabled: false },
+            PageEntry { id: "home".into(), enabled: true },
+        ];
+        let out = sanitize(s).pages;
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0], PageEntry { id: "music".into(), enabled: true });
+    }
+
+    #[test]
+    fn old_file_gets_new_defaults() {
+        let d = tempdir().unwrap();
+        fs::write(d.path().join("settings.json"), r#"{"version":1,"mascot":{"idleMinutes":3}}"#).unwrap();
+        let s = load_from(d.path());
+        assert_eq!(s.mascot.idle_minutes, 3);
+        assert_eq!(s.music, MusicSettings::default());
+        assert!(s.music.enabled && s.music.lyrics && s.music.lyrics_pill);
+        assert_eq!(s.music.lyrics_lead_ms, 0);
+        assert_eq!(s.hud, HudSettings::default());
+        assert!(s.hud.volume && s.hud.bluetooth);
+        assert_eq!(s.pages.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), ["music", "home"]);
+        assert!(s.page_icons && s.show_clock);
     }
 }

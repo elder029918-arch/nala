@@ -18,6 +18,30 @@ export interface MascotSettings {
   batteryReactions: boolean;
 }
 
+export interface PageEntry {
+  id: string;
+  enabled: boolean;
+}
+
+export type LyricsLeadMs = 0 | 300 | 600 | 1000;
+
+export interface MusicSettings {
+  enabled: boolean;
+  lyrics: boolean;
+  lyricsPill: boolean;
+  lyricsLeadMs: LyricsLeadMs;
+}
+
+export interface HudSettings {
+  volume: boolean;
+  brightness: boolean;
+  capsLock: boolean;
+  keyboardLayout: boolean;
+  battery: boolean;
+  wifi: boolean;
+  bluetooth: boolean;
+}
+
 export interface Settings {
   version: number;
   userName: string;
@@ -35,6 +59,11 @@ export interface Settings {
   glassTint: string;
   ring: Ring;
   mascot: MascotSettings;
+  pages: PageEntry[];
+  pageIcons: boolean;
+  showClock: boolean;
+  music: MusicSettings;
+  hud: HudSettings;
 }
 
 export const defaultMascotSettings: MascotSettings = {
@@ -45,6 +74,23 @@ export const defaultMascotSettings: MascotSettings = {
   waveOnReturn: true,
   sleepWhenLongAway: true,
   batteryReactions: true,
+};
+
+export const defaultMusicSettings: MusicSettings = {
+  enabled: true,
+  lyrics: true,
+  lyricsPill: true,
+  lyricsLeadMs: 0,
+};
+
+export const defaultHudSettings: HudSettings = {
+  volume: true,
+  brightness: true,
+  capsLock: true,
+  keyboardLayout: true,
+  battery: true,
+  wifi: true,
+  bluetooth: true,
 };
 
 export const defaultSettings: Settings = {
@@ -64,6 +110,14 @@ export const defaultSettings: Settings = {
   glassTint: '#1a1a2e',
   ring: 'battery',
   mascot: { ...defaultMascotSettings },
+  pages: [
+    { id: 'music', enabled: true },
+    { id: 'home', enabled: true },
+  ],
+  pageIcons: true,
+  showClock: true,
+  music: { ...defaultMusicSettings },
+  hud: { ...defaultHudSettings },
 };
 
 export const SIZE_SCALE: Record<NotchSize, number> = {

@@ -6,6 +6,7 @@
   import { power } from '../lib/power';
   import { now, formatTime } from '../lib/clock';
   import { pages } from '../pages/registry';
+  import { orderedPages } from '../pages/order';
   import StartupCard from './StartupCard.svelte';
   import { shouldShowStartupCard } from '../settings/sections/autostart';
   import '../pages/index';
@@ -23,13 +24,15 @@
   let open = $state(false);
   let pageIndex = $state(0);
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const allPages = pages();
+  const registered = pages();
+  let allPages = $derived(orderedPages(registered, $settings.pages));
+  let hoverDot = $state<number | null>(null);
 
   let scale = $derived(SIZE_SCALE[$settings.notchSize]);
   let durationMs = $derived(BASE_DURATION_MS / $settings.animationSpeed);
   // En fase 1 nunca suena nada, así que el notch mínimo aplica siempre que esté activado.
   let shape = $derived(open ? OPEN : $settings.minimalNotch ? MINIMAL : CLOSED);
-  let page = $derived(allPages[pageIndex]);
+  let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
 
   function handle(ev: OpenEvent): void {
     clearTimeout(timer);
@@ -65,19 +68,28 @@
         {#if shouldShowStartupCard($settings)}
           <StartupCard />
         {:else}
-          <page.component />
+          {#if page}<page.component />{/if}
         {/if}
         {#if allPages.length > 1}
           <div class="dots">
             {#each allPages as p, i (p.id)}
-              <button class="dot" class:active={i === pageIndex} aria-label={p.title} onclick={(e) => { e.stopPropagation(); pageIndex = i; }}></button>
+              <button
+                class="dot"
+                class:active={i === pageIndex}
+                aria-label={p.title}
+                onmouseenter={() => (hoverDot = i)}
+                onmouseleave={() => (hoverDot = null)}
+                onclick={(e) => { e.stopPropagation(); pageIndex = i; }}
+              >
+                {#if $settings.pageIcons && hoverDot === i}<span class="dot-icon">{p.icon}</span>{/if}
+              </button>
             {/each}
           </div>
         {/if}
       </div>
     {:else}
       <div class="compact" style:font-size="{12 * scale}px">
-        <span>{formatTime($now)}</span>
+        {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
         {#if $settings.ring === 'battery' && $power.hasBattery && !$settings.minimalNotch}
           <StatusRing value={$power.percent} charging={$power.ac === true} size={14 * scale} />
         {/if}
@@ -98,7 +110,9 @@
   .content.blur { animation-name: appear-blur; }
   .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
   .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; background: rgba(255,255,255,0.35); }
+  .dot { position: relative; }
   .dot.active { background: #fff; }
+  .dot-icon { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; pointer-events: none; }
   @keyframes appear { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
   @keyframes appear-blur { from { opacity: 0; filter: blur(6px); } to { opacity: 1; filter: blur(0); } }
 </style>
