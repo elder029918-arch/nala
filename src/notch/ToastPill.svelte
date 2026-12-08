@@ -1,0 +1,21 @@
+<script lang="ts">
+  import type { Toast } from './toasts';
+  let { toast, strip = false }: { toast: Toast; strip?: boolean } = $props();
+</script>
+
+<div class="toast" class:strip>
+  <span class="icon">{toast.icon}</span>
+  <span class="text">{toast.text}</span>
+  {#if toast.value !== undefined}
+    <span class="bar"><span class="fill" style:width="{Math.round(toast.value * 100)}%"></span></span>
+  {/if}
+</div>
+
+<style>
+  .toast { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 14px; box-sizing: border-box; font-weight: 600; white-space: nowrap; animation: in 0.2s ease both; }
+  .toast.strip { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); height: 26px; border-radius: 13px; background: rgba(255,255,255,0.12); font-size: 12px; z-index: 3; }
+  .text { overflow: hidden; text-overflow: ellipsis; }
+  .bar { flex: 1; min-width: 60px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.2); overflow: hidden; }
+  .fill { display: block; height: 100%; background: #fff; transition: width 0.15s ease; }
+  @keyframes in { from { opacity: 0; } to { opacity: 1; } }
+</style>

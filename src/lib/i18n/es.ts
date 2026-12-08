@@ -18,6 +18,21 @@ export const es = {
   musicPrevious: 'Anterior',
   musicPlayPause: 'Reproducir o pausar',
   musicNext: 'Siguiente',
+  hudVolume: 'Volumen {value} %',
+  hudMuted: 'Silencio',
+  hudBrightness: 'Brillo {value} %',
+  hudCapsOn: 'Bloq Mayús activado',
+  hudCapsOff: 'Bloq Mayús desactivado',
+  hudLayout: 'Teclado: {label}',
+  alertWifi: 'Conectado a {name}',
+  alertNoInternet: 'Sin internet',
+  alertInternetBack: 'Internet de vuelta',
+  alertBluetooth: '{name} conectado',
+  alertBatteryLow: 'Batería baja',
+  alertBatteryCritical: 'Batería crítica',
+  alertPlugged: 'Cargador conectado',
+  alertUnplugged: 'Cargador desconectado',
+  alertFull: 'Batería llena',
 } as const;
 
 export type TextKey = keyof typeof es;

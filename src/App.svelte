@@ -6,6 +6,7 @@
   import { initPowerStore } from './lib/power';
   import { initMediaStore } from './lib/media';
   import { initLyrics } from './lib/lyrics';
+  import { initToasts } from './notch/toastStore';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
 
@@ -17,6 +18,7 @@
     initPowerStore().catch(() => {});
     initMediaStore().catch(() => {});
     initLyrics();
+    initToasts().catch(() => {});
     invoke<GlassMode>('get_glass_mode').then((m) => (glassMode = m)).catch(() => {});
     listen<GlassMode>('nala://glass', (e) => (glassMode = e.payload));
   });

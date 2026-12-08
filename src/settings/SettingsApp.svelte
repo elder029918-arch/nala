@@ -5,6 +5,7 @@
   import MascotSection from './sections/MascotSection.svelte';
   import PagesSection from './sections/PagesSection.svelte';
   import MusicSection from './sections/MusicSection.svelte';
+  import HudSection from './sections/HudSection.svelte';
   import { form, loadForm } from './controls.svelte';
 
   const sections = [
@@ -12,6 +13,7 @@
     { id: 'notch', label: 'Notch', component: NotchSection },
     { id: 'pages', label: 'Páginas', component: PagesSection },
     { id: 'music', label: 'Música y letras', component: MusicSection },
+    { id: 'hud', label: 'HUD y avisos', component: HudSection },
     { id: 'mascot', label: 'Mascota', component: MascotSection },
   ];
   let active = $state('general');

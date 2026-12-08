@@ -9,6 +9,8 @@
   import { orderedPages } from '../pages/order';
   import StartupCard from './StartupCard.svelte';
   import LyricPill from './LyricPill.svelte';
+  import ToastPill from './ToastPill.svelte';
+  import { toasts } from './toastStore';
   import { compactMode } from './compactMode';
   import { media } from '../lib/media';
   import { lyricLines, currentLine } from '../lib/lyrics';
@@ -21,6 +23,7 @@
   const OPEN = { w: 560, h: 180, r: 28 };
   const MUSIC = { w: 240, h: 34, r: 17 };
   const LYRIC = { w: 360, h: 34, r: 17 };
+  const TOAST = { w: 300, h: 34, r: 17 };
   const BASE_DURATION_MS = 280;
 
   import type { Snippet } from 'svelte';
@@ -46,7 +49,8 @@
     }),
   );
   const SHAPES = { minimal: MINIMAL, clock: CLOSED, music: MUSIC, lyric: LYRIC };
-  let shape = $derived(open ? OPEN : SHAPES[mode]);
+  let toast = $derived($toasts[$toasts.length - 1]);
+  let shape = $derived(open ? OPEN : toast ? TOAST : SHAPES[mode]);
   let page = $derived(allPages[Math.min(pageIndex, allPages.length - 1)]);
 
   function handle(ev: OpenEvent): void {
@@ -80,6 +84,7 @@
   >
     {#if open}
       <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em">
+        {#if toast}<ToastPill {toast} strip />{/if}
         {#if shouldShowStartupCard($settings)}
           <StartupCard />
         {:else}
@@ -104,7 +109,9 @@
       </div>
     {:else}
       <div class="compact" style:font-size="{12 * scale}px">
-        {#if mode === 'lyric'}
+        {#if toast}
+          <ToastPill {toast} />
+        {:else if mode === 'lyric'}
           <LyricPill />
         {:else}
           {#if mode === 'music' && $media}
