@@ -86,7 +86,7 @@
   {#if charging && $settings.mascot.enabled && !fullscreen}
     <svg class="mini-bolt" viewBox="0 0 10 14" aria-hidden="true"><path d="M6 0 0 8h4l-1 6 7-9H6z" fill="#FFD84A" /></svg>
   {/if}
-  <div class="mascot {out} mood-{st.mood}" class:bounce={pose === 'charge'} use:hitArea>
+  <div class="mascot {out} mood-{st.mood}" class:bounce={pose === 'charge'} use:hitArea={visible}>
     <svg viewBox="0 0 {SIZE} {SIZE}" width={SIZE * scale} height={SIZE * scale} aria-label="Nala">
       <!-- orejitas -->
       <circle cx="15" cy="15" r="8" fill="#FFE8C7" stroke="#E7C49A" stroke-width="1.5" />

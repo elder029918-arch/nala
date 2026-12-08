@@ -100,7 +100,7 @@ pub fn place(app: &AppHandle) {
     let settings = app.state::<SettingsState>().0.lock().unwrap().clone();
     let monitors = list_monitors(app);
     let Some(mon) = pick_monitor(&monitors, settings.monitor_id.as_deref()) else { return };
-    let r = window_rect(mon, NOTCH_WINDOW_BASE.0, NOTCH_WINDOW_BASE.1, settings.attach);
+    let r = window_rect(mon, NOTCH_WINDOW_BASE.0, NOTCH_WINDOW_BASE.1, settings.attach, settings.hide_when_idle);
     let _ = win.set_size(PhysicalSize::new(r.w as u32, r.h as u32));
     let _ = win.set_position(PhysicalPosition::new(r.x, r.y));
     let state = app.state::<NotchState>();

@@ -52,5 +52,5 @@
       opacity var(--dur) ease;
     cursor: default;
   }
-  .pill.hidden { opacity: 0; box-shadow: none; }
+  .pill.hidden { opacity: 0; box-shadow: none; pointer-events: none; }
 </style>

@@ -46,11 +46,14 @@ pub fn pick_monitor<'a>(monitors: &'a [MonitorInfo], wanted: Option<&str>) -> Op
 }
 
 /// Rect físico de la ventana: tamaño base × escala del monitor, centrada arriba.
-pub fn window_rect(mon: &MonitorInfo, base_w: i32, base_h: i32, attach: Attach) -> Rect {
+/// Con el notch oculto la ventana siempre toca el borde (la franja que lo despliega está ahí);
+/// el hueco del modo flotante lo pone entonces el frontend.
+pub fn window_rect(mon: &MonitorInfo, base_w: i32, base_h: i32, attach: Attach, hide_when_idle: bool) -> Rect {
     let w = (base_w as f64 * mon.scale).round() as i32;
     let h = (base_h as f64 * mon.scale).round() as i32;
     let gap = match attach {
         Attach::Joined => 0,
+        Attach::Floating if hide_when_idle => 0,
         Attach::Floating => (FLOATING_GAP * mon.scale).round() as i32,
     };
     Rect { x: mon.rect.x + (mon.rect.w - w) / 2, y: mon.rect.y + gap, w, h }
@@ -85,14 +88,21 @@ mod tests {
     #[test]
     fn centered_top_scaled() {
         let m = mon("B", 1920, 2560, 1.5, true);
-        let r = window_rect(&m, 640, 300, Attach::Joined);
+        let r = window_rect(&m, 640, 300, Attach::Joined, false);
         assert_eq!(r, Rect { x: 1920 + (2560 - 960) / 2, y: 0, w: 960, h: 450 });
+    }
+
+    #[test]
+    fn hidden_floating_notch_touches_the_top_edge() {
+        let m = mon("A", 0, 1920, 1.5, true);
+        assert_eq!(window_rect(&m, 640, 300, Attach::Floating, true).y, 0);
+        assert_eq!(window_rect(&m, 640, 300, Attach::Floating, false).y, 12);
     }
 
     #[test]
     fn floating_offset() {
         let m = mon("A", 0, 1920, 1.0, true);
-        assert_eq!(window_rect(&m, 640, 300, Attach::Floating).y, 8);
+        assert_eq!(window_rect(&m, 640, 300, Attach::Floating, false).y, 8);
     }
 
     #[test]

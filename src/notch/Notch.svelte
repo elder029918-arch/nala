@@ -170,7 +170,7 @@
   }
 </script>
 
-<div class="stage" class:floating={$settings.attach === 'floating'}>
+<div class="stage" class:floating={$settings.attach === 'floating'} class:gap={$settings.attach === 'floating' && $settings.hideWhenIdle}>
   {#if hidden}
     <!-- Franja invisible en el borde de arriba: despliega el notch oculto. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -257,6 +257,9 @@
 <style>
   .stage { position: relative; display: flex; flex-direction: column; align-items: center; width: 100vw; }
   .wake { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 6px; z-index: 3; }
+  /* Flotante con el notch oculto: la ventana toca el borde y el hueco de 8 px lo pone el CSS. */
+  .stage.gap { padding-top: 8px; }
+  .stage.gap .wake { height: 14px; }
   .stage.floating :global(.pill) { border-radius: 999px !important; }
   .compact {
     height: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;

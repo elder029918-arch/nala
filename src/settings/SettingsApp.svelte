@@ -95,8 +95,9 @@
   }
   :global(input[type='number']) { width: 64px; }
   :global(button) { font: inherit; }
-  :global(main button) { background: #1c1c1f; color: #fff; border: 1px solid #2c2c30; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-  :global(main button:hover:not(:disabled)) { background: #2c2c30; }
+  /* Solo botones sin estilo propio (Svelte pone una clase a los que lo tienen). */
+  :global(main button:not([class])) { background: #1c1c1f; color: #fff; border: 1px solid #2c2c30; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  :global(main button:not([class]):hover:not(:disabled)) { background: #2c2c30; }
   /* Interruptor tipo píldora (todas las casillas de Ajustes). */
   :global(input[type='checkbox']) {
     appearance: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: 10px;
