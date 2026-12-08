@@ -200,6 +200,9 @@ Reglas:
 ### 5.12 Notificaciones
 - Píldora de notificaciones más limpia: quién envió, qué dijo y clic para abrir la app; botón
   "Limpiar".
+- Ajuste "mostrar vista previa del mensaje" (apagado = solo el remitente, por privacidad).
+- **Página "Hoy":** notificaciones recientes y resumen de esta semana (añadida tras ver las capturas
+  de Elder el 2026-12-08).
 - **Riesgo técnico:** leer las notificaciones de Windows (`UserNotificationListener`) exige que la
   app tenga *identidad de paquete*.
   - Para una app instalada con NSIS eso implica registrar un paquete "sparse" firmado.
@@ -224,7 +227,7 @@ Cada fase termina con un `NalaSetup.exe` instalable y probado en el PC de Elder.
 4. **Estantería, portapapeles y OCR.**
 5. **Chat con Groq (estructura), matemática, divisas y traducción.**
 6. **Clima, horas de oración, widgets, reloj mundial, luna y cuenta atrás.**
-7. **Notificaciones (si es viable), actualizaciones y novedades.**
+7. **Notificaciones (si es viable), página "Hoy", actualizaciones y novedades.**
 
 ## 6b. Decisiones tras la revisión (mías salvo que se indique)
 
