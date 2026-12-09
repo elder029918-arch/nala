@@ -150,7 +150,8 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
             match (c.asked, c.refused) {
                 (0, _) => Outcome { ok: false, text: format!("No encontré «{}» abierto", c.label) },
                 (n, r) if r == n => Outcome { ok: false, text: format!("Windows no me dejó cerrar {}", c.label) },
-                _ => ok(format!("Cerrando {}", c.label)),
+                _ if c.asking => ok(format!("{} te está preguntando algo antes de cerrarse", c.label)),
+                _ => ok(format!("Cerré {}", c.label)),
             }
         }
         Step::Media(action) => {

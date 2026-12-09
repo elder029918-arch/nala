@@ -72,15 +72,16 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Sin internet o sin clave:** Windows entiende una lista fija de órdenes en el propio PC ("abre
   Spotify", "pausa", "siguiente", "sube el volumen"…). Necesita el **paquete de voz en español**:
   Configuración → Hora e idioma → Voz → Agregar idiomas → Español (Ajustes → Voz te lleva ahí).
-- **"Oye Nala"** (también «ey Nala», «oe Nala», «hey Nala») escucha solo esa frase, en el PC y sin
+- **"Nala"** a secas (o «oye Nala», «ey Nala», «oe Nala», «hey Nala») escucha solo esa frase, en el PC y sin
   internet. Con duda solo empieza a escucharte; una orden de una tirada («oye Nala, pausa») exige que
   la haya oído claro. Ajustes → Voz muestra en vivo qué oyó la última vez. Se apaga ahí mismo.
 - **Nala te contesta en voz alta** lo que hizo o la respuesta a tu pregunta, con las voces de Windows
   (sin internet; se calla en cuanto vuelves a hablar). Con el paquete «Español (México)» habla con
   acento latino. Se apaga en Ajustes → Voz.
 - **Cerrar apps:** «cierra Chrome», «ciérrame el wasap» le piden a cada ventana de esa app que se
-  cierre, como su X (la app puede preguntar si guardar). Nunca se mata un proceso, ni el escritorio
-  o la barra de tareas.
+  cierre, como su X. Si la app solo se escondió en la bandeja (WhatsApp, Spotify, Discord), Nala la
+  termina; si muestra una ventana («¿guardar cambios?»), la deja y te avisa. Nunca termina el
+  Explorador, el escritorio, WebView2 ni procesos de Windows.
 - **El chat escrito** también hace órdenes: «cierra Spotify» o «pon La gota fría en YouTube Music»
   se hacen en vez de explicarse; lo demás se le pregunta a la IA.
 - `Ctrl + Espacio` es el autocompletado de VS Code y en algunos teclados cambia de idioma: Ajustes →

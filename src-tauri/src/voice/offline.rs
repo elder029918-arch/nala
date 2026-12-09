@@ -49,17 +49,19 @@ pub fn offline_phrases(apps: &[String]) -> Vec<String> {
 /// Tope de apps en la lista (más nombres empeoran la precisión del reconocedor).
 pub const MAX_APPS: usize = 60;
 
-/// Frases de la escucha continua: cualquier forma de llamarla sola, o "oye nala" seguida
-/// de una orden de una tirada.
+/// Frases de la escucha continua: cualquier forma de llamarla sola, o "oye nala"/"nala"
+/// seguida de una orden de una tirada.
 pub fn wake_phrases(phrases: &[String]) -> Vec<String> {
     let mut out: Vec<String> = WAKES.iter().map(|w| w.to_string()).collect();
     out.extend(phrases.iter().map(|p| format!("{WAKE} {p}")));
+    out.extend(phrases.iter().map(|p| format!("nala {p}")));
     out
 }
 
 pub const WAKE: &str = "oye nala";
 /// Cómo se llama a Nala en la costa: "oye", "ey", "oe"...
-pub const WAKES: [&str; 6] = ["oye nala", "ey nala", "hey nala", "oe nala", "ok nala", "hola nala"];
+/// "nala" va la última: las formas largas se reconocen antes.
+pub const WAKES: [&str; 7] = ["oye nala", "ey nala", "hey nala", "oe nala", "ok nala", "hola nala", "nala"];
 
 /// Qué hacer al oír a alguien llamar a Nala.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -360,6 +362,8 @@ mod tests {
         let w = wake_phrases(&["pausa".into(), "abre spotify".into()]);
         assert!(w.contains(&"oye nala".to_string()));
         assert!(w.contains(&"ey nala".to_string()));
+        assert!(w.contains(&"nala".to_string()));
+        assert!(w.contains(&"nala pausa".to_string()), "su nombre y la orden de una tirada");
         assert!(w.contains(&"oye nala abre spotify".to_string()));
         assert!(w.contains(&"oye nala pausa".to_string()));
         assert!(!w.contains(&"pausa".to_string()), "una orden sin la frase no despierta a Nala");
@@ -422,6 +426,8 @@ mod tests {
         assert_eq!(wake_action("oye nala apaga", Confidence::Medium), Some(Listen), "con duda escucha, no ejecuta");
         assert_eq!(wake_action("oye nala", Confidence::Low), None);
         assert_eq!(wake_action("pausa", Confidence::High), None);
+        assert_eq!(wake_action("Nala", Confidence::Medium), Some(Listen), "basta con su nombre");
+        assert_eq!(wake_action("nala pausa", Confidence::High), Some(Run("pausa".into())));
     }
 
     #[test]

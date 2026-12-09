@@ -21,7 +21,7 @@
     if (!w) return 'Comprobando…';
     const base = {
       off: 'Apagada',
-      listening: `Escuchando (reconocedor ${w.lang ?? 'de Windows'}). Di «oye Nala» o «ey Nala» y luego la orden`,
+      listening: `Escuchando (reconocedor ${w.lang ?? 'de Windows'}). Di «Nala» (o «oye Nala») y luego la orden`,
       noSpanish: 'Falta el paquete de voz en español de Windows',
       error: 'Windows no dejó usar el micrófono para escuchar',
     }[w.state];
@@ -53,7 +53,7 @@
 {#if form.s.voice.shortcut === 'Ctrl+Space'}
   <p class="warn">En VS Code y otros editores, Ctrl + Espacio es el autocompletado, y en algunos teclados cambia el idioma. Nala lo usa en todo el sistema; si te estorba, elige otro atajo.</p>
 {/if}
-<Row label="«Oye Nala»" hint={form.s.voice.wakeWord && form.s.voice.enabled ? wakeHint(status?.wake) : 'Escucha solo esa frase, en este PC y sin internet'}>
+<Row label="«Nala» / «Oye Nala»" hint={form.s.voice.wakeWord && form.s.voice.enabled ? wakeHint(status?.wake) : 'Escucha solo esa frase, en este PC y sin internet'}>
   <input type="checkbox" bind:checked={form.s.voice.wakeWord} onchange={save} disabled={!form.s.voice.enabled} />
 </Row>
 <Row label="Nala te contesta en voz alta" hint="Cuando le hablas, te dice lo que hizo o te lee la respuesta (voz de Windows, sin internet)">
