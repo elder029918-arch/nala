@@ -156,6 +156,41 @@ paquete "sparse" firmado con un certificado tuyo:
 4. Crea una release en GitHub con la etiqueta `v0.7.0` y sube `release/NalaSetup.exe` y
    `release/latest.json`. Las versiones instaladas buscan ahí cada 6 h.
 
+## Publicar versiones automáticamente (GitHub Actions)
+
+`.github/workflows/release.yml` compila, prueba, firma y publica la release cuando subes una etiqueta.
+Las copias instaladas la encuentran en Acerca de → «Buscar actualizaciones» (o solas cada 6 h).
+
+**Una sola vez — los secretos** (GitHub → tu repositorio → Settings → Secrets and variables →
+Actions → New repository secret):
+
+| Secreto | Valor |
+|---|---|
+| `TAURI_SIGNING_PRIVATE_KEY` | el contenido de `%USERPROFILE%\.tauri\nala.key` (ábrelo con el Bloc de notas y copia todo) |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | la contraseña de esa clave |
+| `NALA_CERT_PFX` | el certificado del paquete de notificaciones en base64 (abajo) |
+| `NALA_CERT_PASSWORD` | la contraseña que le pongas al exportarlo |
+
+Para `NALA_CERT_PFX`, en PowerShell (pide una contraseña nueva y deja el texto en el portapapeles):
+
+```powershell
+$c = Get-ChildItem Cert:\CurrentUser\My | Where-Object { $_.Subject -eq 'CN=Nala Elder' -and $_.HasPrivateKey }
+Export-PfxCertificate -Cert $c -FilePath "$env:TEMP\nala-cert.pfx" -Password (Read-Host -AsSecureString 'Contraseña del .pfx')
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:TEMP\nala-cert.pfx")) | Set-Clipboard
+Remove-Item "$env:TEMP\nala-cert.pfx"
+```
+
+**Cada versión:** sube la versión en `package.json`, `src-tauri/tauri.conf.json` y
+`src-tauri/Cargo.toml` (y su línea en `src/lib/changelog.ts`), haz commit y sube la etiqueta:
+
+```powershell
+git tag v0.9.2
+git push origin v0.9.2
+```
+
+En la pestaña **Actions** del repositorio ves cómo va (unos 15–20 min la primera vez). Si falla,
+no se publica nada. La etiqueta debe coincidir con la versión de `package.json`.
+
 ## Conectar Groq
 
 Pega tu clave de Groq en Ajustes → Pregúntale a Nala: Nala la comprueba, la guarda cifrada con DPAPI

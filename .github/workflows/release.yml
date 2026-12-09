@@ -1,0 +1,88 @@
+# Publica una versión de Nala al subir una etiqueta vX.Y.Z (git tag v0.9.2 && git push origin v0.9.2).
+# Compila en Windows, pasa los tests, firma el instalador y crea la release con NalaSetup.exe y
+# latest.json: las copias instaladas se actualizan solas desde Acerca de.
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions), ver README:
+#   TAURI_SIGNING_PRIVATE_KEY           contenido de %USERPROFILE%\.tauri\nala.key
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  su contraseña
+#   NALA_CERT_PFX                       certificado "CN=Nala Elder" exportado (.pfx en base64)
+#   NALA_CERT_PASSWORD                  contraseña de ese .pfx
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: La etiqueta coincide con la versión
+        shell: pwsh
+        run: |
+          $v = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $c = (Get-Content -Raw src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          if ("v$v" -ne "${{ github.ref_name }}" -or $v -ne $c) {
+            Write-Error "La etiqueta ${{ github.ref_name }} no coincide con package.json ($v) y tauri.conf.json ($c)"
+            exit 1
+          }
+
+      - name: Faltan secretos
+        shell: pwsh
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PFX: ${{ secrets.NALA_CERT_PFX }}
+        run: |
+          if (-not $env:KEY) { Write-Error 'Falta el secreto TAURI_SIGNING_PRIVATE_KEY (ver README)'; exit 1 }
+          if (-not $env:PFX) { Write-Error 'Falta el secreto NALA_CERT_PFX (ver README)'; exit 1 }
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+
+      # El certificado del paquete de notificaciones, como en el PC (scripts/notify-package.ps1 lo busca ahí).
+      - name: Certificado del paquete de notificaciones
+        shell: pwsh
+        env:
+          PFX: ${{ secrets.NALA_CERT_PFX }}
+          PASS: ${{ secrets.NALA_CERT_PASSWORD }}
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'nala-cert.pfx'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
+          $pw = ConvertTo-SecureString $env:PASS -AsPlainText -Force
+          Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $pw | Out-Null
+          Remove-Item $path
+
+      - name: Compilar, probar y firmar
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm run release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path release/latest.json)) { Write-Error 'El instalador no quedó firmado (sin latest.json)'; exit 1 }
+
+      - name: Publicar la release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Nala ${{ github.ref_name }}
+          make_latest: true
+          generate_release_notes: true
+          files: |
+            release/NalaSetup.exe
+            release/latest.json
