@@ -77,7 +77,7 @@ Ajustes → Móvil → "Permitir el control desde el móvil" (apagado por defect
 con el móvil conectado a la misma Wi‑Fi (o con el PC conectado a la zona Wi‑Fi del móvil, que no
 necesita datos). La página tiene tres pestañas:
 
-- **Inicio:** "Dile algo a Nala" escrito o hablado (🎤), lo que suena, volumen, apps y botones de
+- **Nala:** "Dile algo a Nala" escrito o hablado (🎤), lo que suena, volumen, apps y botones de
   equipo (bloquear, escritorio, captura, apagar con 60 s para cancelar).
 - **Mouse:** un dedo mueve el puntero y un toque hace clic; dos dedos desplazan y un toque con dos
   dedos es clic derecho; botón "Mantener" para arrastrar.
