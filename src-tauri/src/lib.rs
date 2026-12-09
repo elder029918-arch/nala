@@ -7,6 +7,7 @@ mod battery;
 mod calendar;
 mod clipboard;
 mod hud;
+mod input;
 mod fx;
 mod location;
 mod lyrics;

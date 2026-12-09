@@ -17,13 +17,92 @@ pub enum VolumeAction {
     Mute,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Site {
+    Google,
+    YouTube,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SystemAction {
+    Lock,
+    /// Apagar o reiniciar con 60 s de margen ("cancela el apagado" lo detiene).
+    Shutdown,
+    Restart,
+    CancelShutdown,
+    Screenshot,
+    ShowDesktop,
+    CloseWindow,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
     OpenApp(String),
     Media(MediaAction),
     Volume(VolumeAction),
     PlayMusic(String),
+    Search { query: String, site: Site },
+    System(SystemAction),
+    /// Escribir este texto (tal cual se dijo) en la ventana activa.
+    Type(String),
     Chat(String),
+}
+
+/// Formas de nombrar al equipo: "apaga el pc", "bloquea la computadora"...
+const PC: [&str; 12] = [
+    "el pc", "la pc", "pc", "el equipo", "el computador", "la computadora", "el ordenador", "la compu", "el portatil",
+    "la laptop", "la pantalla", "la sesion",
+];
+
+/// El texto original después de las primeras `words` palabras (normalizadas) de la orden.
+fn raw_after(text: &str, words: usize) -> String {
+    let mut left = words;
+    let mut rest = text.trim();
+    while left > 0 {
+        let Some((first, tail)) = rest.split_once(char::is_whitespace).or(Some((rest, ""))) else { break };
+        if first.is_empty() {
+            break;
+        }
+        if !normalize(first).is_empty() {
+            left -= 1;
+        }
+        rest = tail.trim_start();
+    }
+    // Signos sueltos tras el prefijo ("teclea: hola").
+    rest.trim_start_matches(|c: char| matches!(c, ',' | ':' | ';')).trim().to_string()
+}
+
+fn system_action(n: &str) -> Option<SystemAction> {
+    use SystemAction::*;
+    let on_pc = |rest: &str| PC.contains(&rest);
+    if let Some(r) = strip_any(n, &["bloquea ", "bloquear "]) {
+        if on_pc(r) {
+            return Some(Lock);
+        }
+    }
+    if let Some(r) = strip_any(n, &["apaga ", "apagar "]) {
+        if on_pc(r) && r != "la pantalla" {
+            return Some(Shutdown);
+        }
+    }
+    if let Some(r) = strip_any(n, &["reinicia ", "reiniciar "]) {
+        if on_pc(r) {
+            return Some(Restart);
+        }
+    }
+    if n.contains("cancela el apagado") || n.contains("cancela el reinicio") || n.contains("cancelar el apagado") || n.starts_with("no apagues") {
+        return Some(CancelShutdown);
+    }
+    if n.contains("captura de pantalla") || n.starts_with("haz una captura") || n.starts_with("toma una captura") || n == "captura la pantalla" {
+        return Some(Screenshot);
+    }
+    if matches!(n, "muestra el escritorio" | "minimiza todo" | "minimizar todo" | "ve al escritorio" | "ir al escritorio") {
+        return Some(ShowDesktop);
+    }
+    if matches!(n, "cierra la ventana" | "cierra esta ventana" | "cierra esto" | "cerrar ventana" | "cerrar la ventana") {
+        return Some(CloseWindow);
+    }
+    None
 }
 
 /// Minúsculas, sin tildes ni signos, espacios simples.
@@ -53,6 +132,30 @@ pub fn parse_intent(text: &str) -> Intent {
     let full = normalize(text);
     let n = full.strip_prefix("oye nala ").unwrap_or(&full);
     let n = n.strip_prefix("nala ").unwrap_or(n);
+    // Palabras de "oye nala" / "nala" que se quitaron al principio.
+    let lead = full.split(' ').count() - n.split(' ').count();
+
+    if let Some(a) = system_action(n) {
+        return Intent::System(a);
+    }
+    for prefix in ["teclea ", "escribe aqui ", "escribe esto "] {
+        if n.starts_with(prefix) {
+            let text = raw_after(text, lead + prefix.trim().split(' ').count());
+            if !text.is_empty() {
+                return Intent::Type(text);
+            }
+        }
+    }
+    if let Some(rest) = strip_any(n, &["busca en youtube ", "buscar en youtube "]) {
+        return Intent::Search { query: rest.to_string(), site: Site::YouTube };
+    }
+    if let Some(rest) = strip_any(n, &["busca en google ", "buscar en google ", "busca ", "buscar ", "buscame ", "googlea "]) {
+        if let Some(q) = rest.strip_suffix(" en youtube") {
+            return Intent::Search { query: q.to_string(), site: Site::YouTube };
+        }
+        let q = rest.strip_suffix(" en google").unwrap_or(rest);
+        return Intent::Search { query: q.to_string(), site: Site::Google };
+    }
 
     if n.contains("volumen") || matches!(n, "silencio" | "silencia" | "mute") {
         if let Some(num) = n.split(' ').find_map(|w| w.parse::<u32>().ok()) {
@@ -98,6 +201,9 @@ pub fn parse_intent(text: &str) -> Intent {
         }
     }
     if let Some(rest) = strip_any(n, &["pon ", "ponme ", "reproduce ", "toca "]) {
+        if let Some(q) = rest.strip_suffix(" en youtube").filter(|q| !q.is_empty()) {
+            return Intent::Search { query: q.to_string(), site: Site::YouTube };
+        }
         let rest = strip_any(rest, &["musica de ", "algo de ", "la cancion ", "canciones de ", "musica "]).unwrap_or(rest);
         if !rest.is_empty() {
             return Intent::PlayMusic(rest.to_string());
@@ -148,6 +254,37 @@ mod tests {
         assert_eq!(parse_intent("pon música de Bad Bunny"), PlayMusic("bad bunny".into()));
         assert_eq!(parse_intent("reproduce despacito"), PlayMusic("despacito".into()));
         assert_eq!(parse_intent("pon algo de jazz"), PlayMusic("jazz".into()));
+    }
+
+    #[test]
+    fn web_searches() {
+        assert_eq!(parse_intent("busca recetas de arepas"), Search { query: "recetas de arepas".into(), site: Site::Google });
+        assert_eq!(parse_intent("Busca gatos graciosos en YouTube"), Search { query: "gatos graciosos".into(), site: Site::YouTube });
+        assert_eq!(parse_intent("busca en youtube tutoriales de rust"), Search { query: "tutoriales de rust".into(), site: Site::YouTube });
+        assert_eq!(parse_intent("pon lofi en youtube"), Search { query: "lofi".into(), site: Site::YouTube });
+        assert_eq!(parse_intent("googlea el clima"), Search { query: "el clima".into(), site: Site::Google });
+    }
+
+    #[test]
+    fn system_actions() {
+        assert_eq!(parse_intent("bloquea el pc"), System(SystemAction::Lock));
+        assert_eq!(parse_intent("Bloquea la pantalla"), System(SystemAction::Lock));
+        assert_eq!(parse_intent("apaga el computador"), System(SystemAction::Shutdown));
+        assert_eq!(parse_intent("reinicia el equipo"), System(SystemAction::Restart));
+        assert_eq!(parse_intent("cancela el apagado"), System(SystemAction::CancelShutdown));
+        assert_eq!(parse_intent("haz una captura de pantalla"), System(SystemAction::Screenshot));
+        assert_eq!(parse_intent("muestra el escritorio"), System(SystemAction::ShowDesktop));
+        assert_eq!(parse_intent("minimiza todo"), System(SystemAction::ShowDesktop));
+        assert_eq!(parse_intent("cierra la ventana"), System(SystemAction::CloseWindow));
+        // "apaga" sin hablar del equipo no apaga nada.
+        assert!(!matches!(parse_intent("apaga la luz"), System(_)));
+    }
+
+    #[test]
+    fn typing_keeps_the_original_text() {
+        assert_eq!(parse_intent("teclea Hola, ¿qué tal?"), Type("Hola, ¿qué tal?".into()));
+        assert_eq!(parse_intent("Oye Nala, escribe aquí Nos vemos mañana."), Type("Nos vemos mañana.".into()));
+        assert_eq!(parse_intent("teclea"), Chat("teclea".into()));
     }
 
     #[test]

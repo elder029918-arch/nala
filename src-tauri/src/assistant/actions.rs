@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use serde::Serialize;
 
 use super::apps::{find_app, AppEntry};
-use super::intent::{Intent, MediaAction, VolumeAction};
+use super::intent::{normalize, Intent, MediaAction, Site, SystemAction, VolumeAction};
+use super::targets;
 
 /// Lo que se va a hacer, ya resuelto.
 #[derive(Debug, Clone, PartialEq)]
@@ -13,6 +14,10 @@ pub enum Step {
     Media(&'static str),
     Volume(VolumeAction),
     OpenUri { uri: String, label: String },
+    /// Carpeta, Configuración, herramienta de Windows o web.
+    OpenTarget { target: String, label: String },
+    System(SystemAction),
+    Type(String),
     Chat(String),
     Fail(String),
 }
@@ -47,12 +52,48 @@ fn encode(s: &str) -> String {
     out
 }
 
-pub fn plan(intent: Intent, apps: &[AppEntry]) -> Step {
+/// Qué abrir para "abre X": app con ese nombre exacto, carpeta/Configuración/herramienta,
+/// web conocida, app que lo contenga, dominio y, por último, archivos del usuario.
+fn resolve_open(q: &str, apps: &[AppEntry], files: &[AppEntry]) -> Step {
+    let open = |a: &AppEntry| Step::Open { name: a.name.clone(), path: a.path.clone() };
+    let target = |t: targets::Target| Step::OpenTarget { target: t.target, label: t.label };
+    let nq = normalize(q);
+    if let Some(a) = apps.iter().find(|a| normalize(&a.name) == nq) {
+        return open(a);
+    }
+    if let Some(t) = targets::builtin(q) {
+        return target(t);
+    }
+    // Una web conocida gana a una app que solo contiene el nombre ("youtube" ≠ "YouTube Music").
+    if let Some(t) = targets::site(q) {
+        return target(t);
+    }
+    if let Some(a) = find_app(apps, q) {
+        return open(a);
+    }
+    if let Some(t) = targets::domain(q) {
+        return target(t);
+    }
+    if let Some(f) = targets::find_file(files, q) {
+        return open(f);
+    }
+    Step::Fail(format!("No encontré «{q}» (ni app, ni carpeta, ni web, ni archivo reciente)"))
+}
+
+pub fn search_url(query: &str, site: Site) -> String {
+    let q = encode(query.trim());
+    match site {
+        Site::Google => format!("https://www.google.com/search?q={q}"),
+        Site::YouTube => format!("https://www.youtube.com/results?search_query={q}"),
+    }
+}
+
+pub fn plan(intent: Intent, apps: &[AppEntry], files: &[AppEntry]) -> Step {
     match intent {
-        Intent::OpenApp(q) => match find_app(apps, &q) {
-            Some(a) => Step::Open { name: a.name.clone(), path: a.path.clone() },
-            None => Step::Fail(format!("No encontré «{q}» en el menú Inicio")),
-        },
+        Intent::OpenApp(q) => resolve_open(&q, apps, files),
+        Intent::Search { query, site } => Step::OpenUri { uri: search_url(&query, site), label: query },
+        Intent::System(a) => Step::System(a),
+        Intent::Type(t) => Step::Type(t),
         Intent::Media(m) => Step::Media(match m {
             MediaAction::Toggle => "playPause",
             MediaAction::Play => "play",
@@ -84,10 +125,10 @@ pub fn apps_index(refresh: bool) -> Vec<AppEntry> {
 /// Entiende y ejecuta una orden (voz, chat o móvil).
 pub fn run_text(app: &tauri::AppHandle, text: &str) -> Outcome {
     let intent = super::intent::parse_intent(text);
-    let mut step = plan(intent.clone(), &apps_index(false));
+    let mut step = plan(intent.clone(), &apps_index(false), &[]);
     if matches!(step, Step::Fail(_)) {
-        // Puede que se haya instalado algo nuevo: se vuelve a leer el menú Inicio una vez.
-        step = plan(intent, &apps_index(true));
+        // Puede que se haya instalado algo nuevo: se vuelve a leer el menú Inicio, y se buscan archivos.
+        step = plan(intent, &apps_index(true), &targets::scan_files());
     }
     run(app, step)
 }
@@ -123,6 +164,26 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
             true => ok(format!("Buscando «{label}»")),
             false => Outcome { ok: false, text: "No pude abrir la música".into() },
         },
+        Step::OpenTarget { target, label } => match shell_open(std::ffi::OsStr::new(&target)) {
+            true => ok(format!("Abriendo {label}")),
+            false => Outcome { ok: false, text: format!("No pude abrir {label}") },
+        },
+        Step::System(a) => match system(a) {
+            true => ok(match a {
+                SystemAction::Lock => "Bloqueando el equipo".into(),
+                SystemAction::Shutdown => "El equipo se apagará en 60 s. Di «cancela el apagado» para evitarlo".into(),
+                SystemAction::Restart => "El equipo se reiniciará en 60 s. Di «cancela el apagado» para evitarlo".into(),
+                SystemAction::CancelShutdown => "Apagado cancelado".into(),
+                SystemAction::Screenshot => "Captura guardada en Imágenes › Capturas de pantalla".into(),
+                SystemAction::ShowDesktop => "Escritorio".into(),
+                SystemAction::CloseWindow => "Ventana cerrada".into(),
+            }),
+            false => Outcome { ok: false, text: "Windows no me dejó hacerlo".into() },
+        },
+        Step::Type(t) => match crate::input::send(&crate::input::InputEvent::Text(t)) {
+            true => ok("Escrito".into()),
+            false => Outcome { ok: false, text: "No pude escribir en esa ventana".into() },
+        },
         Step::Chat(t) => {
             crate::notch::show_requested(app);
             let _ = app.emit("nala://chat-ask", t);
@@ -130,6 +191,43 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
         }
         Step::Fail(t) => Outcome { ok: false, text: t },
     }
+}
+
+/// Bloquear, apagar/reiniciar (con 60 s de margen), captura, escritorio y cerrar ventana.
+fn system(a: SystemAction) -> bool {
+    use crate::input::{key_combo, send, InputEvent};
+    let keys = |name: &str| key_combo(name).is_some_and(|k| send(&InputEvent::Key(k)));
+    match a {
+        SystemAction::Lock => lock(),
+        SystemAction::Shutdown => shutdown(&["/s", "/t", "60"]),
+        SystemAction::Restart => shutdown(&["/r", "/t", "60"]),
+        SystemAction::CancelShutdown => shutdown(&["/a"]),
+        SystemAction::Screenshot => keys("screenshot"),
+        SystemAction::ShowDesktop => keys("desktop"),
+        SystemAction::CloseWindow => keys("altf4"),
+    }
+}
+
+#[cfg(windows)]
+fn lock() -> bool {
+    unsafe { windows::Win32::System::Shutdown::LockWorkStation() }.is_ok()
+}
+
+#[cfg(windows)]
+fn shutdown(args: &[&str]) -> bool {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    std::process::Command::new("shutdown").args(args).creation_flags(CREATE_NO_WINDOW).status().is_ok_and(|s| s.success())
+}
+
+#[cfg(not(windows))]
+fn lock() -> bool {
+    false
+}
+
+#[cfg(not(windows))]
+fn shutdown(_args: &[&str]) -> bool {
+    false
 }
 
 /// Abre un acceso directo o una URI con el programa que Windows tenga asociado.
@@ -172,12 +270,38 @@ mod tests {
     #[test]
     fn plans() {
         let a = apps(&["Spotify", "Discord"]);
-        assert_eq!(plan(Intent::OpenApp("discord".into()), &a), Step::Open { name: "Discord".into(), path: "Discord.lnk".into() });
-        assert!(matches!(plan(Intent::OpenApp("xyz".into()), &a), Step::Fail(t) if t.starts_with("No encontré")));
-        assert_eq!(plan(Intent::Media(MediaAction::Next), &a), Step::Media("next"));
-        assert_eq!(plan(Intent::Media(MediaAction::Pause), &a), Step::Media("pause"));
-        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &a), Step::OpenUri { uri, .. } if uri == "spotify:search:jazz"));
-        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &apps(&[])), Step::OpenUri { uri, .. } if uri.starts_with("https://music.youtube.com")));
-        assert_eq!(plan(Intent::Chat("hola".into()), &a), Step::Chat("hola".into()));
+        assert_eq!(plan(Intent::OpenApp("discord".into()), &a, &[]), Step::Open { name: "Discord".into(), path: "Discord.lnk".into() });
+        assert!(matches!(plan(Intent::OpenApp("xyz".into()), &a, &[]), Step::Fail(t) if t.starts_with("No encontré")));
+        assert_eq!(plan(Intent::Media(MediaAction::Next), &a, &[]), Step::Media("next"));
+        assert_eq!(plan(Intent::Media(MediaAction::Pause), &a, &[]), Step::Media("pause"));
+        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &a, &[]), Step::OpenUri { uri, .. } if uri == "spotify:search:jazz"));
+        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &apps(&[]), &[]), Step::OpenUri { uri, .. } if uri.starts_with("https://music.youtube.com")));
+        assert_eq!(plan(Intent::Chat("hola".into()), &a, &[]), Step::Chat("hola".into()));
+    }
+
+    #[test]
+    fn open_resolves_beyond_the_start_menu() {
+        let a = apps(&["Spotify", "Configuración", "YouTube Music"]);
+        let target = |q: &str, files: &[AppEntry]| plan(Intent::OpenApp(q.into()), &a, files);
+        // Una app con el nombre exacto gana a todo.
+        assert_eq!(target("configuracion", &[]), Step::Open { name: "Configuración".into(), path: "Configuración.lnk".into() });
+        assert!(matches!(target("descargas", &[]), Step::OpenTarget { target, .. } if target == "shell:Downloads"));
+        assert!(matches!(target("bluetooth", &[]), Step::OpenTarget { target, .. } if target == "ms-settings:bluetooth"));
+        assert!(matches!(target("youtube", &[]), Step::OpenTarget { target, .. } if target == "https://www.youtube.com"));
+        assert!(matches!(target("github punto com", &[]), Step::OpenTarget { target, .. } if target == "https://github.com"));
+        let files = vec![AppEntry { name: "Presupuesto 2026".into(), path: "C:/d/Presupuesto 2026.xlsx".into() }];
+        assert!(matches!(target("presupuesto", &files), Step::Open { name, .. } if name == "Presupuesto 2026"));
+    }
+
+    #[test]
+    fn searches_and_system_steps() {
+        let a = apps(&[]);
+        assert_eq!(
+            plan(Intent::Search { query: "gatos".into(), site: Site::YouTube }, &a, &[]),
+            Step::OpenUri { uri: "https://www.youtube.com/results?search_query=gatos".into(), label: "gatos".into() }
+        );
+        assert_eq!(search_url("clima hoy", Site::Google), "https://www.google.com/search?q=clima%20hoy");
+        assert_eq!(plan(Intent::System(SystemAction::Lock), &a, &[]), Step::System(SystemAction::Lock));
+        assert_eq!(plan(Intent::Type("hola".into()), &a, &[]), Step::Type("hola".into()));
     }
 }

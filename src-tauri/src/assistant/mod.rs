@@ -2,3 +2,4 @@
 pub mod actions;
 pub mod apps;
 pub mod intent;
+pub mod targets;
