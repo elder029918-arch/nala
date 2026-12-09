@@ -182,6 +182,8 @@ pub struct VoiceSettings {
     pub shortcut: String,
     /// Escucha local de "oye Nala" (reconocimiento de Windows, sin internet).
     pub wake_word: bool,
+    /// Nala contesta en voz alta lo que le pides por voz (voz de Windows, sin internet).
+    pub speak: bool,
     /// «Mis palabras»: nombres propios que Whisper debe esperar (pistas).
     pub words: Vec<String>,
     /// Correcciones que el usuario confirmó al entrenar a Nala.
@@ -203,7 +205,7 @@ pub const MAX_VOICE_TEXT: usize = 60;
 
 impl Default for VoiceSettings {
     fn default() -> Self {
-        Self { enabled: true, shortcut: "Ctrl+Space".into(), wake_word: true, words: Vec::new(), fixes: Vec::new() }
+        Self { enabled: true, shortcut: "Ctrl+Space".into(), wake_word: true, speak: true, words: Vec::new(), fixes: Vec::new() }
     }
 }
 
@@ -705,6 +707,7 @@ mod tests {
         assert!(v.enabled);
         assert_eq!(v.shortcut, "Ctrl+Space");
         assert!(v.wake_word);
+        assert!(v.speak);
     }
 
     #[test]

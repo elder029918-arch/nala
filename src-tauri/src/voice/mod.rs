@@ -3,6 +3,7 @@
 pub mod audio;
 pub mod capture;
 pub mod dialect;
+pub mod speak;
 pub mod offline;
 pub mod stt;
 
@@ -71,6 +72,7 @@ fn emit(app: &AppHandle, ev: VoiceEvent) {
 /// Empieza a grabar (si no hay otra grabación). `end_on_silence`: para "oye Nala",
 /// que no tiene tecla que soltar.
 pub fn begin(app: &AppHandle, end_on_silence: bool) {
+    speak::hush(); // Si estaba hablando, se calla para escucharte.
     exclusive(app, move |app, stop| session(app, stop, end_on_silence));
 }
 
@@ -114,19 +116,16 @@ fn exclusive(app: &AppHandle, f: impl FnOnce(&AppHandle, &AtomicBool) + Send + '
     });
 }
 
-/// La escucha local oyó "oye nala" (sola o con una orden de una tirada).
-pub fn on_wake(app: &AppHandle, heard: &str) {
+/// La escucha local oyó llamar a Nala (sola o con una orden de una tirada).
+pub fn on_wake(app: &AppHandle, action: offline::WakeAction) {
     if busy() {
         return;
     }
-    let lower = heard.to_lowercase();
-    let rest = lower.strip_prefix(offline::WAKE).unwrap_or(&lower).trim().to_string();
-    if rest.is_empty() {
-        begin(app, true);
-    } else {
-        exclusive(app, move |app, _| {
+    match action {
+        offline::WakeAction::Listen => begin(app, true),
+        offline::WakeAction::Run(rest) => exclusive(app, move |app, _| {
             act(app, rest);
-        });
+        }),
     }
 }
 
@@ -243,7 +242,12 @@ fn offline_session(app: &AppHandle, no_key: bool) {
 /// Ejecuta lo entendido y lo cuenta en el notch.
 pub fn act(app: &AppHandle, text: String) -> crate::assistant::actions::Outcome {
     emit(app, VoiceEvent::thinking(Some(text.clone())));
+    let chat = matches!(crate::assistant::intent::parse_intent(&text), crate::assistant::intent::Intent::Chat(_));
     let out = crate::assistant::actions::run_text(app, &text);
+    // Las preguntas se leen cuando la IA termina de contestar (desde el chat).
+    if !chat && speak_on(app) {
+        speak::say(&out.text);
+    }
     let ev = if out.ok {
         VoiceEvent::done(text, out.text.clone())
     } else {
@@ -258,11 +262,25 @@ pub fn act(app: &AppHandle, text: String) -> crate::assistant::actions::Outcome 
 pub struct VoiceStatus {
     pub speech: offline::SpeechStatus,
     pub groq: bool,
+    pub wake: offline::WakeInfo,
 }
 
 #[tauri::command]
 pub fn voice_status() -> VoiceStatus {
-    VoiceStatus { speech: offline::speech_status(), groq: !key_missing() }
+    VoiceStatus { speech: offline::speech_status(), groq: !key_missing(), wake: offline::wake_info() }
+}
+
+fn speak_on(app: &AppHandle) -> bool {
+    let s = app.state::<crate::settings::SettingsState>().0.lock().unwrap().voice.clone();
+    s.enabled && s.speak
+}
+
+/// El chat lee en voz alta la respuesta a una pregunta hecha por voz.
+#[tauri::command]
+pub fn voice_speak(app: AppHandle, text: String) {
+    if speak_on(&app) {
+        speak::say(&text);
+    }
 }
 
 /// Abre Configuración → Voz de Windows (para instalar el paquete de voz en español).
@@ -301,8 +319,13 @@ mod tests {
 
     #[test]
     fn voice_status_json_shape() {
-        let v = serde_json::to_value(VoiceStatus { speech: offline::SpeechStatus::NoSpanish, groq: true }).unwrap();
-        assert_eq!(v, serde_json::json!({ "speech": "noSpanish", "groq": true }));
+        let wake = offline::WakeInfo { state: "listening", lang: Some("es-ES".into()), heard: Some("oye nala".into()), accepted: true };
+        let v = serde_json::to_value(VoiceStatus { speech: offline::SpeechStatus::NoSpanish, groq: true, wake }).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({ "speech": "noSpanish", "groq": true,
+                "wake": { "state": "listening", "lang": "es-ES", "heard": "oye nala", "accepted": true } })
+        );
     }
 
     #[test]

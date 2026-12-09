@@ -29,7 +29,7 @@
     } else if (req.mode === 'say') {
       // Voz o móvil: la pregunta se envía tal cual, sin tocar lo que estuvieras escribiendo.
       mode = 'chat';
-      send(req.text);
+      send(req.text, true);
     } else {
       mode = 'chat';
       if (req.mode === 'ask') text = `Sobre este texto: «${req.text}» `;

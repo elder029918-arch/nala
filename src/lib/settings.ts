@@ -165,7 +165,7 @@ export interface Settings {
   lastSeenVersion: string;
   notifications: { enabled: boolean; preview: boolean };
   /** Hablar con Nala: atajo de mantener pulsado y "oye Nala" local. */
-  voice: { enabled: boolean; shortcut: string; wakeWord: boolean; words: string[]; fixes: VoiceFix[] };
+  voice: { enabled: boolean; shortcut: string; wakeWord: boolean; speak: boolean; words: string[]; fixes: VoiceFix[] };
   /** Control desde el móvil en la red local (apagado por defecto). */
   remote: { enabled: boolean; token: string; input: boolean };
 }
@@ -241,7 +241,7 @@ export const defaultSettings: Settings = {
   },
   lastSeenVersion: '',
   notifications: { enabled: true, preview: true },
-  voice: { enabled: true, shortcut: 'Ctrl+Space', wakeWord: true, words: [], fixes: [] },
+  voice: { enabled: true, shortcut: 'Ctrl+Space', wakeWord: true, speak: true, words: [], fixes: [] },
   remote: { enabled: false, token: '', input: false },
 };
 

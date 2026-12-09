@@ -21,6 +21,7 @@ pub enum VolumeAction {
 pub enum Site {
     Google,
     YouTube,
+    YouTubeMusic,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +39,8 @@ pub enum SystemAction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Intent {
     OpenApp(String),
+    /// Cerrar las ventanas de una app (como pulsar su X).
+    CloseApp(String),
     Media(MediaAction),
     Volume(VolumeAction),
     PlayMusic(String),
@@ -99,7 +102,7 @@ fn system_action(n: &str) -> Option<SystemAction> {
     if matches!(n, "muestra el escritorio" | "minimiza todo" | "minimizar todo" | "ve al escritorio" | "ir al escritorio") {
         return Some(ShowDesktop);
     }
-    if matches!(n, "cierra la ventana" | "cierra esta ventana" | "cierra esto" | "cerrar ventana" | "cerrar la ventana") {
+    if matches!(n, "cierra la ventana" | "cierra ventana" | "cierra esta ventana" | "cierra esto" | "cerrar ventana" | "cerrar la ventana") {
         return Some(CloseWindow);
     }
     None
@@ -141,6 +144,12 @@ pub fn parse_intent(text: &str) -> Intent {
     if let Some(a) = system_action(n) {
         return Intent::System(a);
     }
+    if let Some(rest) = strip_any(n, &["cierra ", "cerrar ", "termina ", "sal de "]) {
+        let rest = strip_any(rest, &["el ", "la ", "los ", "las ", "lo "]).unwrap_or(rest);
+        if !rest.is_empty() {
+            return Intent::CloseApp(rest.to_string());
+        }
+    }
     for prefix in ["teclea ", "escribe aqui ", "escribe esto "] {
         if n.starts_with(prefix) {
             let text = raw_after(text, lead + prefix.trim().split(' ').count());
@@ -149,10 +158,16 @@ pub fn parse_intent(text: &str) -> Intent {
             }
         }
     }
+    if let Some(rest) = strip_any(n, &["busca en youtube music ", "buscar en youtube music "]) {
+        return Intent::Search { query: rest.to_string(), site: Site::YouTubeMusic };
+    }
     if let Some(rest) = strip_any(n, &["busca en youtube ", "buscar en youtube "]) {
         return Intent::Search { query: rest.to_string(), site: Site::YouTube };
     }
     if let Some(rest) = strip_any(n, &["busca en google ", "buscar en google ", "busca ", "buscar ", "buscame ", "googlea "]) {
+        if let Some(q) = rest.strip_suffix(" en youtube music") {
+            return Intent::Search { query: q.to_string(), site: Site::YouTubeMusic };
+        }
         if let Some(q) = rest.strip_suffix(" en youtube") {
             return Intent::Search { query: q.to_string(), site: Site::YouTube };
         }
@@ -204,7 +219,12 @@ pub fn parse_intent(text: &str) -> Intent {
         }
     }
     if let Some(rest) = strip_any(n, &["pon ", "ponme ", "reproduce ", "toca "]) {
-        if let Some(q) = rest.strip_suffix(" en youtube").filter(|q| !q.is_empty()) {
+        let ytm = rest.strip_prefix("en youtube music ").or_else(|| rest.strip_suffix(" en youtube music"));
+        if let Some(q) = ytm.filter(|q| !q.is_empty()) {
+            return Intent::Search { query: q.to_string(), site: Site::YouTubeMusic };
+        }
+        let yt = rest.strip_prefix("en youtube ").or_else(|| rest.strip_suffix(" en youtube"));
+        if let Some(q) = yt.filter(|q| !q.is_empty()) {
             return Intent::Search { query: q.to_string(), site: Site::YouTube };
         }
         let rest = strip_any(rest, &["musica de ", "algo de ", "la cancion ", "canciones de ", "musica "]).unwrap_or(rest);
@@ -301,6 +321,35 @@ mod tests {
         assert_eq!(parse_intent("ponga champeta en yutub"), Search { query: "champeta".into(), site: Site::YouTube });
         assert_eq!(parse_intent("bloquee el computador"), System(SystemAction::Lock));
         assert_eq!(parse_intent("ey teclea Hola, porfa"), Type("Hola, porfa".into()));
+    }
+
+    #[test]
+    fn closes_apps() {
+        assert_eq!(parse_intent("cierra google chrome"), CloseApp("google chrome".into()));
+        assert_eq!(parse_intent("Cierra el Spotify"), CloseApp("spotify".into()));
+        assert_eq!(parse_intent("ciérrame el wasap porfa"), CloseApp("whatsapp".into()));
+        assert_eq!(parse_intent("puedes cerrar la calculadora?"), CloseApp("calculadora".into()));
+        assert_eq!(parse_intent("cierra la ventana"), System(SystemAction::CloseWindow));
+        assert_eq!(parse_intent("cierra"), Chat("cierra".into()));
+    }
+
+    #[test]
+    fn polite_requests_are_still_orders() {
+        assert_eq!(parse_intent("¿Puedes abrir Spotify?"), OpenApp("spotify".into()));
+        assert_eq!(parse_intent("me puedes poner música de Diomedes"), PlayMusic("diomedes".into()));
+        assert_eq!(parse_intent("quiero que me pongas champeta en youtube"), Search { query: "champeta".into(), site: Site::YouTube });
+        assert_eq!(parse_intent("quiero escuchar Binomio de Oro"), PlayMusic("binomio de oro".into()));
+        assert_eq!(parse_intent("por favor sube el volumen"), Volume(VolumeAction::Up));
+        assert_eq!(parse_intent("¿Puedes decirme qué hora es?"), Chat("¿Puedes decirme qué hora es?".into()));
+    }
+
+    #[test]
+    fn youtube_music() {
+        let ytm = |q: &str| Search { query: q.into(), site: Site::YouTubeMusic };
+        assert_eq!(parse_intent("Puedes poner en Youtube Music, Estás aquí, de Silvestre Dangond"), ytm("estas aqui de silvestre dangond"));
+        assert_eq!(parse_intent("pon La gota fría en YouTube Music"), ytm("la gota fria"));
+        assert_eq!(parse_intent("busca vallenato en youtube music"), ytm("vallenato"));
+        assert_eq!(parse_intent("pon en youtube lofi"), Search { query: "lofi".into(), site: Site::YouTube });
     }
 
     #[test]

@@ -55,6 +55,8 @@ pub fn run() {
             remote::remote_info,
             remote::remote_new_token,
             assistant::actions::assistant_run,
+            assistant::actions::assistant_try,
+            voice::voice_speak,
             settings::get_settings,
             settings::set_settings,
             notch::set_hit_rect,

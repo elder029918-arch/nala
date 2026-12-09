@@ -23,7 +23,7 @@ it('fase 6: páginas nuevas, oración apagada y defectos de clima/oración/widge
 it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa', () => {
   expect(defaultSettings.lastSeenVersion).toBe('');
   expect(defaultSettings.notifications).toEqual({ enabled: true, preview: true });
-  expect(defaultSettings.voice).toEqual({ enabled: true, shortcut: 'Ctrl+Space', wakeWord: true, words: [], fixes: [] });
+  expect(defaultSettings.voice).toEqual({ enabled: true, shortcut: 'Ctrl+Space', wakeWord: true, speak: true, words: [], fixes: [] });
   expect(defaultSettings.ai.model).toBe('openai/gpt-oss-120b');
   expect(AI_MODELS).not.toContain('llama-3.3-70b-versatile');
   expect(defaultSettings.remote).toEqual({ enabled: false, token: '', input: false });

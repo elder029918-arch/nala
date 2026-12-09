@@ -6,7 +6,12 @@ use crate::settings::VoiceFix;
 pub const MAX_PROMPT: usize = 800;
 
 /// Muletillas al principio de una orden.
-const LEAD: [&str; 10] = ["oye nala ", "ey ", "ei ", "oe ", "oye ", "eche ", "echa ", "aja ", "bueno ", "nala "];
+/// Las largas antes que las cortas que empiezan igual ("me puedes" antes que "me").
+const LEAD: [&str; 22] = [
+    "oye nala ", "ey ", "ei ", "oe ", "oye ", "eche ", "echa ", "aja ", "bueno ", "nala ", "por favor ", "porfa ",
+    "me puedes ", "me podrias ", "puedes ", "podrias ", "quiero que ", "necesito que ", "hazme el favor de ",
+    "hazme el favor y ", "quiero ", "me ",
+];
 /// Muletillas al final de una orden.
 const TAIL: [&str; 11] =
     [" porfa", " porfis", " por favor", " pues", " ya", " mija", " mijo", " parce", " mi llave", " compa", " nala"];
@@ -45,7 +50,20 @@ const VOLUME_REST: [&str; 9] =
 const SOFTER: [&str; 4] = ["mas pasito", "mas bajito", "mas suave", "mas despacio"];
 
 /// Primera palabra: clíticos y formas de usted → la forma que conoce el intérprete.
-const VERBS: [(&str, &str); 22] = [
+const VERBS: [(&str, &str); 35] = [
+    ("abrir", "abre"),
+    ("abras", "abre"),
+    ("poner", "pon"),
+    ("pongas", "pon"),
+    ("escuchar", "pon"),
+    ("oir", "pon"),
+    ("cerrar", "cierra"),
+    ("cierres", "cierra"),
+    ("buscar", "busca"),
+    ("busques", "busca"),
+    ("reproducir", "reproduce"),
+    ("bloquear", "bloquea"),
+    ("pausar", "pausa"),
     ("abreme", "abre"),
     ("abrime", "abre"),
     ("abra", "abre"),
@@ -125,7 +143,7 @@ pub fn canonical(n: &str) -> String {
     for (from, to) in ALIASES {
         rest = replace_words(&rest, from, to);
     }
-    if verb == "abre" {
+    if verb == "abre" || verb == "cierra" {
         if let Some(r) = ["el ", "la ", "los ", "las ", "lo "].iter().find_map(|a| rest.strip_prefix(a)) {
             rest = r.to_string();
         }

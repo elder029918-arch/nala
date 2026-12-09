@@ -11,6 +11,8 @@ use super::targets;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Step {
     Open { name: String, path: PathBuf },
+    /// Cerrar las ventanas de la app que se llame así.
+    Close(String),
     Media(&'static str),
     Volume(VolumeAction),
     OpenUri { uri: String, label: String },
@@ -85,12 +87,14 @@ pub fn search_url(query: &str, site: Site) -> String {
     match site {
         Site::Google => format!("https://www.google.com/search?q={q}"),
         Site::YouTube => format!("https://www.youtube.com/results?search_query={q}"),
+        Site::YouTubeMusic => format!("https://music.youtube.com/search?q={q}"),
     }
 }
 
 pub fn plan(intent: Intent, apps: &[AppEntry], files: &[AppEntry]) -> Step {
     match intent {
         Intent::OpenApp(q) => resolve_open(&q, apps, files),
+        Intent::CloseApp(q) => Step::Close(q),
         Intent::Search { query, site } => Step::OpenUri { uri: search_url(&query, site), label: query },
         Intent::System(a) => Step::System(a),
         Intent::Type(t) => Step::Type(t),
@@ -141,6 +145,14 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
             true => ok(format!("Abriendo {name}")),
             false => Outcome { ok: false, text: format!("No pude abrir {name}") },
         },
+        Step::Close(q) => {
+            let c = super::close::close(&q);
+            match (c.asked, c.refused) {
+                (0, _) => Outcome { ok: false, text: format!("No encontré «{}» abierto", c.label) },
+                (n, r) if r == n => Outcome { ok: false, text: format!("Windows no me dejó cerrar {}", c.label) },
+                _ => ok(format!("Cerrando {}", c.label)),
+            }
+        }
         Step::Media(action) => {
             crate::media::media_control(action.to_string());
             ok(match action {
@@ -253,6 +265,16 @@ pub async fn assistant_run(app: tauri::AppHandle, text: String) -> Outcome {
     tauri::async_runtime::spawn_blocking(move || run_text(&app, &text)).await.unwrap_or(Outcome { ok: false, text: "Algo salió mal".into() })
 }
 
+/// Chat escrito: si el texto es una orden ("cierra Chrome", "pon vallenato"), la hace y
+/// devuelve lo que pasó; si es una pregunta, devuelve `None` y el chat se la pasa a la IA.
+#[tauri::command]
+pub async fn assistant_try(app: tauri::AppHandle, text: String) -> Option<Outcome> {
+    if matches!(super::intent::parse_intent(&text), Intent::Chat(_)) {
+        return None;
+    }
+    tauri::async_runtime::spawn_blocking(move || run_text(&app, &text)).await.ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -301,6 +323,8 @@ mod tests {
             Step::OpenUri { uri: "https://www.youtube.com/results?search_query=gatos".into(), label: "gatos".into() }
         );
         assert_eq!(search_url("clima hoy", Site::Google), "https://www.google.com/search?q=clima%20hoy");
+        assert_eq!(search_url("la gota fria", Site::YouTubeMusic), "https://music.youtube.com/search?q=la%20gota%20fria");
+        assert_eq!(plan(Intent::CloseApp("chrome".into()), &[], &[]), Step::Close("chrome".into()));
         assert_eq!(plan(Intent::System(SystemAction::Lock), &a, &[]), Step::System(SystemAction::Lock));
         assert_eq!(plan(Intent::Type("hola".into()), &a, &[]), Step::Type("hola".into()));
     }

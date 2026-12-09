@@ -49,14 +49,64 @@ pub fn offline_phrases(apps: &[String]) -> Vec<String> {
 /// Tope de apps en la lista (más nombres empeoran la precisión del reconocedor).
 pub const MAX_APPS: usize = 60;
 
-/// Frases de la escucha continua: "oye nala" sola o seguida de una orden de una tirada.
+/// Frases de la escucha continua: cualquier forma de llamarla sola, o "oye nala" seguida
+/// de una orden de una tirada.
 pub fn wake_phrases(phrases: &[String]) -> Vec<String> {
-    let mut out = vec![WAKE.to_string()];
+    let mut out: Vec<String> = WAKES.iter().map(|w| w.to_string()).collect();
     out.extend(phrases.iter().map(|p| format!("{WAKE} {p}")));
     out
 }
 
 pub const WAKE: &str = "oye nala";
+/// Cómo se llama a Nala en la costa: "oye", "ey", "oe"...
+pub const WAKES: [&str; 6] = ["oye nala", "ey nala", "hey nala", "oe nala", "ok nala", "hola nala"];
+
+/// Qué hacer al oír a alguien llamar a Nala.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum WakeAction {
+    /// Empezar a escuchar la orden.
+    Listen,
+    /// Hacer ya la orden dicha de una tirada ("oye nala pausa").
+    Run(String),
+}
+
+/// Con confianza media basta para *escuchar* (una falsa alarma solo graba unos segundos);
+/// hacer una orden de una tirada exige confianza alta.
+pub fn wake_action(heard: &str, c: Confidence) -> Option<WakeAction> {
+    if !matches!(c, Confidence::High | Confidence::Medium) {
+        return None;
+    }
+    let lower = heard.trim().to_lowercase();
+    let rest = WAKES.iter().find_map(|w| lower.strip_prefix(w))?.trim();
+    match (rest.is_empty(), c) {
+        (false, Confidence::High) => Some(WakeAction::Run(rest.to_string())),
+        _ => Some(WakeAction::Listen),
+    }
+}
+
+/// Qué está pasando con la escucha de "oye Nala" (para Ajustes → Voz). Solo en memoria.
+#[derive(serde::Serialize, Clone, Debug, Default, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct WakeInfo {
+    /// off | listening | noSpanish | error
+    pub state: &'static str,
+    /// Idioma del reconocedor de Windows que se usa (es-ES, es-MX...).
+    pub lang: Option<String>,
+    /// Lo último que oyó y si le hizo caso.
+    pub heard: Option<String>,
+    pub accepted: bool,
+}
+
+static WAKE_INFO: std::sync::Mutex<WakeInfo> =
+    std::sync::Mutex::new(WakeInfo { state: "off", lang: None, heard: None, accepted: false });
+
+pub fn wake_info() -> WakeInfo {
+    WAKE_INFO.lock().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
+fn set_wake(f: impl FnOnce(&mut WakeInfo)) {
+    f(&mut WAKE_INFO.lock().unwrap_or_else(|e| e.into_inner()));
+}
 
 /// Español instalado para el reconocimiento (etiquetas BCP-47): el de Colombia o el latino
 /// antes que el de España, que entiende peor el acento costeño.
@@ -80,14 +130,9 @@ pub enum Confidence {
     High,
 }
 
-/// ¿Se acepta un resultado? La escucha continua ("oye Nala") exige confianza alta:
-/// un falso positivo grabaría la sala. Con la tecla pulsada basta confianza media.
-pub fn confident_enough(wake: bool, c: Confidence) -> bool {
-    match c {
-        Confidence::High => true,
-        Confidence::Medium => !wake,
-        _ => false,
-    }
+/// ¿Se acepta un resultado con la tecla pulsada? Basta confianza media.
+pub fn confident_enough(c: Confidence) -> bool {
+    matches!(c, Confidence::High | Confidence::Medium)
 }
 
 /// Estado del reconocimiento de Windows para Ajustes → Voz.
@@ -189,8 +234,8 @@ mod win {
         Ok(r)
     }
 
-    /// Texto reconocido con confianza suficiente.
-    fn accepted(res: &SpeechRecognitionResult, wake: bool) -> Option<String> {
+    /// Texto reconocido y su confianza.
+    fn heard(res: &SpeechRecognitionResult) -> Option<(String, Confidence)> {
         if res.Status().ok()? != SpeechRecognitionResultStatus::Success {
             return None;
         }
@@ -200,11 +245,8 @@ mod win {
             SpeechRecognitionConfidence::Low => Confidence::Low,
             _ => Confidence::Rejected,
         };
-        if !confident_enough(wake, conf) {
-            return None;
-        }
         let text = res.Text().ok()?.to_string();
-        (!text.trim().is_empty()).then_some(text)
+        (!text.trim().is_empty()).then_some((text, conf))
     }
 
     pub fn recognize_once(tag: &str, phrases: Vec<String>) -> Option<String> {
@@ -214,7 +256,7 @@ mod win {
             let _ = t.SetEndSilenceTimeout(TimeSpan { Duration: 12 * SECOND / 10 });
         }
         let res = r.RecognizeAsync().ok()?.join().ok()?;
-        accepted(&res, false)
+        heard(&res).filter(|(_, c)| confident_enough(*c)).map(|(t, _)| t)
     }
 
     struct Listening {
@@ -238,8 +280,15 @@ mod win {
             SpeechContinuousRecognitionSession,
             SpeechContinuousRecognitionResultGeneratedEventArgs,
         >::new(move |_, args| {
-            if let Some(text) = args.as_ref().and_then(|a| a.Result().ok()).and_then(|r| accepted(&r, true)) {
-                crate::voice::on_wake(&handle, &text);
+            if let Some((text, conf)) = args.as_ref().and_then(|a| a.Result().ok()).and_then(|r| heard(&r)) {
+                let action = wake_action(&text, conf);
+                set_wake(|w| {
+                    w.heard = Some(text.clone());
+                    w.accepted = action.is_some();
+                });
+                if let Some(a) = action {
+                    crate::voice::on_wake(&handle, a);
+                }
             }
             Ok(())
         }))?;
@@ -268,17 +317,34 @@ mod win {
             match (want, current.is_some()) {
                 (true, false) => match spanish() {
                     Some(tag) => match start(&app, &tag) {
-                        Ok(l) => current = Some(l),
+                        Ok(l) => {
+                            current = Some(l);
+                            set_wake(|w| {
+                                w.state = "listening";
+                                w.lang = Some(tag);
+                            });
+                        }
                         // Sin permiso de micrófono o sin micrófono: sin errores en bucle.
-                        Err(_) => std::thread::sleep(Duration::from_secs(30)),
+                        Err(_) => {
+                            set_wake(|w| w.state = "error");
+                            std::thread::sleep(Duration::from_secs(30));
+                        }
                     },
-                    None => std::thread::sleep(Duration::from_secs(30)),
+                    None => {
+                        set_wake(|w| w.state = "noSpanish");
+                        std::thread::sleep(Duration::from_secs(30));
+                    }
                 },
                 (false, true) => {
                     if let Some(l) = current.take() {
                         stop(l);
                     }
+                    // Mientras graba también está "en pausa"; solo se muestra apagada si lo está de verdad.
+                    if !(v.enabled && v.wake_word) {
+                        set_wake(|w| w.state = "off");
+                    }
                 }
+                (false, false) if !(v.enabled && v.wake_word) => set_wake(|w| w.state = "off"),
                 _ => {}
             }
         }
@@ -293,6 +359,7 @@ mod tests {
     fn wake_phrases_include_bare_wake_and_one_breath_orders() {
         let w = wake_phrases(&["pausa".into(), "abre spotify".into()]);
         assert!(w.contains(&"oye nala".to_string()));
+        assert!(w.contains(&"ey nala".to_string()));
         assert!(w.contains(&"oye nala abre spotify".to_string()));
         assert!(w.contains(&"oye nala pausa".to_string()));
         assert!(!w.contains(&"pausa".to_string()), "una orden sin la frase no despierta a Nala");
@@ -339,12 +406,22 @@ mod tests {
     }
 
     #[test]
-    fn wake_needs_high_confidence_but_shortcut_accepts_medium() {
-        assert!(!confident_enough(true, Confidence::Medium));
-        assert!(confident_enough(true, Confidence::High));
-        assert!(confident_enough(false, Confidence::Medium));
-        assert!(!confident_enough(false, Confidence::Low));
-        assert!(!confident_enough(false, Confidence::Rejected));
+    fn shortcut_accepts_medium_confidence() {
+        assert!(confident_enough(Confidence::High));
+        assert!(confident_enough(Confidence::Medium));
+        assert!(!confident_enough(Confidence::Low));
+        assert!(!confident_enough(Confidence::Rejected));
+    }
+
+    #[test]
+    fn medium_confidence_wakes_nala_but_only_high_runs_an_order() {
+        use WakeAction::*;
+        assert_eq!(wake_action("oye nala", Confidence::Medium), Some(Listen));
+        assert_eq!(wake_action("Ey Nala", Confidence::High), Some(Listen));
+        assert_eq!(wake_action("oye nala pausa", Confidence::High), Some(Run("pausa".into())));
+        assert_eq!(wake_action("oye nala apaga", Confidence::Medium), Some(Listen), "con duda escucha, no ejecuta");
+        assert_eq!(wake_action("oye nala", Confidence::Low), None);
+        assert_eq!(wake_action("pausa", Confidence::High), None);
     }
 
     #[test]

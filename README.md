@@ -59,6 +59,8 @@ npm run release        # tests + build + release/NalaSetup.exe
   Nala abre carpetas, Configuración, webs y archivos, busca en la web y controla el equipo.
 - **Fase 9.2:** Nala entiende el español costeño y se entrena con tu voz (Ajustes → Voz), y la
   mascota es ahora un perrito golden que reacciona a todo lo que hace Nala.
+- **Fase 9.3:** Nala te contesta en voz alta, cierra apps («cierra Chrome»), pone música en
+  YouTube Music, el chat escrito también hace órdenes, y «oye Nala» acepta más formas de llamarla.
 
 ## Hablar con Nala (voz)
 
@@ -67,7 +69,17 @@ npm run release        # tests + build + release/NalaSetup.exe
 - **Sin internet o sin clave:** Windows entiende una lista fija de órdenes en el propio PC ("abre
   Spotify", "pausa", "siguiente", "sube el volumen"…). Necesita el **paquete de voz en español**:
   Configuración → Hora e idioma → Voz → Agregar idiomas → Español (Ajustes → Voz te lleva ahí).
-- **"Oye Nala"** escucha solo esa frase, en el PC y sin internet. Se apaga en Ajustes → Voz.
+- **"Oye Nala"** (también «ey Nala», «oe Nala», «hey Nala») escucha solo esa frase, en el PC y sin
+  internet. Con duda solo empieza a escucharte; una orden de una tirada («oye Nala, pausa») exige que
+  la haya oído claro. Ajustes → Voz muestra en vivo qué oyó la última vez. Se apaga ahí mismo.
+- **Nala te contesta en voz alta** lo que hizo o la respuesta a tu pregunta, con las voces de Windows
+  (sin internet; se calla en cuanto vuelves a hablar). Con el paquete «Español (México)» habla con
+  acento latino. Se apaga en Ajustes → Voz.
+- **Cerrar apps:** «cierra Chrome», «ciérrame el wasap» le piden a cada ventana de esa app que se
+  cierre, como su X (la app puede preguntar si guardar). Nunca se mata un proceso, ni el escritorio
+  o la barra de tareas.
+- **El chat escrito** también hace órdenes: «cierra Spotify» o «pon La gota fría en YouTube Music»
+  se hacen en vez de explicarse; lo demás se le pregunta a la IA.
 - `Ctrl + Espacio` es el autocompletado de VS Code y en algunos teclados cambia de idioma: Ajustes →
   Voz permite usar `Ctrl + Mayús + Espacio` o `Ctrl + Alt + V`.
 - Windows debe permitir el micrófono a las apps de escritorio (Configuración → Privacidad →

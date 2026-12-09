@@ -7,7 +7,11 @@ import { evalMath } from './math';
 import { parseFx } from './fx';
 import { applyAiEvent, claimOnce, fxAnswer, localAnswer, startAnswer, toApi, type AiEvent, type ChatState, type Rates } from './logic';
 
-export const SYSTEM = 'Eres Nala, una asistente breve y amable que vive en el notch de Windows. Responde en el idioma del usuario.';
+export const SYSTEM =
+  'Eres Nala, una asistente breve y amable que vive en el notch de Windows. Responde en el idioma del usuario, ' +
+  'en dos o tres frases, sin listas largas: muchas veces tu respuesta se lee en voz alta. ' +
+  'Nala ya abre y cierra apps, pone música y controla el equipo por su cuenta; si te llega una petición así, ' +
+  'es que no la entendió: pide que la repita con otras palabras (por ejemplo «cierra Chrome»), sin dar pasos manuales.';
 
 export const LANGS: { code: string; name: string }[] = [
   { code: 'es', name: 'Español' },
@@ -43,7 +47,14 @@ export function openChat(mode: 'focus' | 'ask' | 'translate' | 'say', text = '')
   chatRequest.set({ n: Date.now(), mode, text });
 }
 
-export async function send(text: string): Promise<void> {
+/** Respuestas que se leen en voz alta al terminar (preguntas hechas por voz). */
+const speakIds = new Set<number>();
+
+/**
+ * `spoken`: la pregunta llegó por voz o desde el móvil. Ya se intentó como orden,
+ * y la respuesta se lee en voz alta (si está activado en Ajustes → Voz).
+ */
+export async function send(text: string, spoken = false): Promise<void> {
   const q = text.trim();
   if (!q) return;
   const math = evalMath(q);
@@ -55,7 +66,13 @@ export async function send(text: string): Promise<void> {
       .catch((e) => (typeof e === 'string' ? e : 'No pude obtener la tasa'));
     return chat.update((s) => localAnswer(s, q, answer));
   }
+  if (!spoken) {
+    // "cierra Chrome", "pon vallenato en YouTube Music": se hace en vez de explicarlo.
+    const done = await invoke<{ ok: boolean; text: string } | null>('assistant_try', { text: q }).catch(() => null);
+    if (done) return chat.update((s) => localAnswer(s, q, done.ok ? `✓ ${done.text}` : done.text));
+  }
   const id = ++nextId;
+  if (spoken) speakIds.add(id);
   chat.update((s) => startAnswer(s, q, id));
   invoke('ai_chat', { channel: 'chat', id, messages: toApi(get(chat).messages.slice(0, -1), SYSTEM) }).catch(() =>
     chat.update((s) => applyAiEvent(s, { id, done: true, error: 'Algo salió mal; inténtalo de nuevo' })),
@@ -83,7 +100,12 @@ export function translate(source: string, to: string, fromOutside = false): void
 export async function initChatStore(): Promise<void> {
   await listen<AiEvent>('nala://ai', (e) => {
     const ev = e.payload;
+    const at = get(chat).messages.findIndex((m) => m.id === ev.id);
     chat.update((s) => applyAiEvent(s, ev));
+    if (ev.done && speakIds.delete(ev.id) && !ev.error && at >= 0) {
+      const answer = get(chat).messages[at]?.content ?? '';
+      if (answer) invoke('voice_speak', { text: answer }).catch(() => {});
+    }
     translation.update((t) => {
       if (ev.id !== t.pendingId) return t;
       return {
