@@ -1,4 +1,4 @@
-# Genera release/NalaSetup.exe: tests de frontend y Rust, build de Tauri y copia del instalador.
+﻿# Genera release/NalaSetup.exe: tests de frontend y Rust, build de Tauri y copia del instalador.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
@@ -18,7 +18,12 @@ Invoke-Step 'Paquete de notificaciones' { powershell -ExecutionPolicy Bypass -Fi
 $signed = (Test-Path 'src-tauri/updater.pub') -and [bool]$env:TAURI_SIGNING_PRIVATE_KEY
 if ($signed) {
   $env:NALA_UPDATER_PUBKEY = (Get-Content -Raw 'src-tauri/updater.pub').Trim()
-  Invoke-Step 'Build de Tauri (firmado)' { npm run tauri build -- --config src-tauri/tauri.updater.json }
+  # Tauri también necesita la clave pública en su configuración para firmar el instalador.
+  $cfg = @{ bundle = @{ createUpdaterArtifacts = $true }; plugins = @{ updater = @{ pubkey = $env:NALA_UPDATER_PUBKEY } } }
+  $cfgPath = Join-Path (Get-Location) 'src-tauri/target/tauri.updater.gen.json'
+  New-Item -ItemType Directory -Force (Split-Path $cfgPath) | Out-Null
+  [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+  Invoke-Step 'Build de Tauri (firmado)' { npm run tauri build -- --config $cfgPath }
 } else {
   Write-Warning 'Actualizaciones sin firmar: ver README (clave del updater). Se compila igual.'
   $env:NALA_UPDATER_PUBKEY = ''
