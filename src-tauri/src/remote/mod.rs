@@ -1,18 +1,29 @@
-//! Control desde el móvil en la red local (puerto 47470). Apagado por defecto.
-//! Cada petición a /api necesita el token; solo clientes de redes privadas; 20 peticiones/s.
+//! Control desde el móvil en la red local (HTTPS, puerto 47470). Apagado por defecto.
+//! Cada petición a /api necesita el token; solo clientes de redes privadas; límite de peticiones.
 //! Los textos que llegan del móvil no se guardan ni se escriben en logs.
 pub mod auth;
+pub mod http;
+pub mod tls;
 
-use std::io::Read;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::io::{BufReader, Read, Write};
+use std::net::{IpAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use crate::input::InputEvent;
 
 pub const PORT: u16 = 47470;
 /// Cuerpos más grandes reciben 413.
 pub const MAX_BODY: usize = 4096;
 /// Longitud máxima de "Dile algo a Nala".
 pub const MAX_SAY: usize = 500;
+/// Eventos de mouse por segundo (el resto de la API tiene su propio límite de 20).
+pub const INPUT_PER_SECOND: u32 = 150;
+/// Eventos por petición a /api/input.
+pub const MAX_EVENTS: usize = 32;
+/// Conexiones abiertas a la vez.
+pub const MAX_CONNS: usize = 16;
 
 /// Lo que el servidor puede pedirle a Nala (en los tests, un doble).
 pub trait Backend: Send + Sync {
@@ -21,27 +32,115 @@ pub trait Backend: Send + Sync {
     fn media(&self, action: &str);
     fn volume(&self, level: u8);
     fn say(&self, text: &str) -> (bool, String);
+    /// "Mouse y teclado" activado en Ajustes.
+    fn input_enabled(&self) -> bool;
+    fn input(&self, ev: &InputEvent) -> bool;
 }
 
-/// Atiende peticiones hasta que `stop` se active.
-pub fn serve(server: tiny_http::Server, token: Arc<Mutex<String>>, backend: Arc<dyn Backend>, stop: Arc<AtomicBool>) {
-    let mut limit = auth::RateLimit::new();
-    while !stop.load(Ordering::Relaxed) {
-        let Ok(Some(mut req)) = server.recv_timeout(Duration::from_millis(300)) else { continue };
-        let (code, kind, body) = handle(&mut req, &token, &*backend, &mut limit);
-        let mut resp = tiny_http::Response::from_data(body).with_status_code(code);
-        for (k, v) in [
-            ("Content-Type", kind),
-            ("Cache-Control", "no-store"),
-            ("Referrer-Policy", "no-referrer"),
-            ("X-Content-Type-Options", "nosniff"),
-            ("X-Frame-Options", "DENY"),
-        ] {
-            if let Ok(h) = tiny_http::Header::from_bytes(k, v) {
-                resp.add_header(h);
-            }
+/// Todo lo que comparten las conexiones.
+pub struct Ctx {
+    pub token: Arc<Mutex<String>>,
+    pub backend: Arc<dyn Backend>,
+    limit: Mutex<auth::RateLimit>,
+    input_limit: Mutex<auth::RateLimit>,
+    conns: AtomicUsize,
+}
+
+impl Ctx {
+    pub fn new(token: Arc<Mutex<String>>, backend: Arc<dyn Backend>) -> Self {
+        Ctx {
+            token,
+            backend,
+            limit: Mutex::new(auth::RateLimit::new(auth::PER_SECOND)),
+            input_limit: Mutex::new(auth::RateLimit::new(INPUT_PER_SECOND)),
+            conns: AtomicUsize::new(0),
         }
-        let _ = req.respond(resp);
+    }
+}
+
+/// Acepta conexiones hasta que `stop` se active. Con `tls`, todo va cifrado y una petición
+/// sin cifrar se redirige a https; sin él (solo en las pruebas) se atiende HTTP normal.
+pub fn serve(listener: TcpListener, tls: Option<Arc<rustls::ServerConfig>>, ctx: Arc<Ctx>, stop: Arc<AtomicBool>) {
+    let _ = listener.set_nonblocking(true);
+    while !stop.load(Ordering::Relaxed) {
+        match listener.accept() {
+            Ok((stream, peer)) => {
+                if !auth::is_private(peer.ip()) || ctx.conns.load(Ordering::Relaxed) >= MAX_CONNS {
+                    continue;
+                }
+                ctx.conns.fetch_add(1, Ordering::Relaxed);
+                let (ctx, tls, stop) = (ctx.clone(), tls.clone(), stop.clone());
+                std::thread::spawn(move || {
+                    connection(stream, tls, &ctx, &stop);
+                    ctx.conns.fetch_sub(1, Ordering::Relaxed);
+                });
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(30)),
+        }
+    }
+}
+
+fn connection(stream: TcpStream, tls: Option<Arc<rustls::ServerConfig>>, ctx: &Ctx, stop: &AtomicBool) {
+    let _ = stream.set_nonblocking(false);
+    let _ = stream.set_nodelay(true);
+    let _ = stream.set_read_timeout(Some(Duration::from_secs(30)));
+    let _ = stream.set_write_timeout(Some(Duration::from_secs(10)));
+    let Some(cfg) = tls else {
+        return requests(BufReader::new(stream), ctx, stop);
+    };
+    let mut first = [0u8; 1];
+    match stream.peek(&mut first) {
+        // 0x16: inicio de un saludo TLS.
+        Ok(1) if first[0] == 0x16 => {
+            let Ok(conn) = rustls::ServerConnection::new(cfg) else { return };
+            requests(BufReader::new(rustls::StreamOwned::new(conn, stream)), ctx, stop);
+        }
+        Ok(1) => redirect(BufReader::new(stream)),
+        _ => {}
+    }
+}
+
+/// http://… → https://… (mismo host, ruta y token).
+fn redirect(mut r: BufReader<TcpStream>) {
+    let Ok(req) = http::read_request(&mut r, 0) else { return };
+    let Some(host) = req.header("Host").filter(|h| !h.is_empty() && !h.contains(['/', '\r', '\n'])) else { return };
+    let location = format!("https://{host}{}", req.target);
+    let _ = http::write_response(r.get_mut(), 301, &[("Location", &location)], b"", true);
+}
+
+const SECURITY_HEADERS: [(&str, &str); 4] = [
+    ("Cache-Control", "no-store"),
+    ("Referrer-Policy", "no-referrer"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("X-Frame-Options", "DENY"),
+];
+
+fn requests<S: Read + Write>(mut r: BufReader<S>, ctx: &Ctx, stop: &AtomicBool) {
+    while !stop.load(Ordering::Relaxed) {
+        let (code, kind, body, close) = match http::read_request(&mut r, MAX_BODY) {
+            Ok(req) => {
+                let (code, kind, body) = handle(&req, ctx);
+                (code, kind, body, req.wants_close())
+            }
+            Err(http::ReadError::Closed) => return,
+            Err(http::ReadError::TooLarge) => {
+                let (c, k, b) = fail(413, "Demasiado grande");
+                (c, k, b, true)
+            }
+            Err(http::ReadError::Bad) => {
+                let (c, k, b) = fail(400, "Petición rota");
+                (c, k, b, true)
+            }
+        };
+        let mut headers = vec![("Content-Type", kind)];
+        headers.extend(SECURITY_HEADERS);
+        if http::write_response(r.get_mut(), code, &headers, &body, close).is_err() || close {
+            if code == 413 {
+                // Se descarta lo que el cliente aún esté enviando para que pueda leer la respuesta.
+                let _ = std::io::copy(&mut r.by_ref().take(2 << 20), &mut std::io::sink());
+            }
+            return;
+        }
     }
 }
 
@@ -60,46 +159,31 @@ fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
-fn handle(
-    req: &mut tiny_http::Request,
-    token: &Mutex<String>,
-    backend: &dyn Backend,
-    limit: &mut auth::RateLimit,
-) -> (u16, &'static str, Vec<u8>) {
-    use tiny_http::Method;
-    if !req.remote_addr().is_some_and(|a| auth::is_private(a.ip())) {
-        return fail(403, "Solo desde tu red local");
-    }
-    if !limit.allow(now_ms()) {
+fn handle(req: &http::Request, ctx: &Ctx) -> (u16, &'static str, Vec<u8>) {
+    let limit = if req.path == "/api/input" { &ctx.input_limit } else { &ctx.limit };
+    if !limit.lock().unwrap().allow(now_ms()) {
         return fail(429, "Demasiadas peticiones");
     }
-    let path = req.url().split('?').next().unwrap_or("").to_string();
-    let method = req.method().clone();
-    if method == Method::Get && path == "/" {
+    let (method, path) = (req.method.as_str(), req.path.as_str());
+    if method == "GET" && path == "/" {
         return (200, "text/html; charset=utf-8", PAGE.as_bytes().to_vec());
     }
     if !path.starts_with("/api/") {
         return fail(404, "No existe");
     }
-    let given = req.headers().iter().find(|h| h.field.equiv("X-Nala-Token")).map(|h| h.value.as_str().to_string());
-    if !auth::authorized(given.as_deref(), &token.lock().unwrap()) {
+    if !auth::authorized(req.header("X-Nala-Token"), &ctx.token.lock().unwrap()) {
         return fail(401, "Token no válido");
     }
-    if req.body_length().is_some_and(|n| n > MAX_BODY) {
-        return fail(413, "Demasiado grande");
-    }
-    let mut body = Vec::new();
-    if req.as_reader().take(MAX_BODY as u64 + 1).read_to_end(&mut body).is_err() {
-        return fail(400, "Petición rota");
-    }
-    if body.len() > MAX_BODY {
-        return fail(413, "Demasiado grande");
-    }
-    let input: serde_json::Value = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
-    match (method, path.as_str()) {
-        (Method::Get, "/api/state") => json(200, backend.state()),
-        (Method::Get, "/api/apps") => json(200, serde_json::json!(backend.apps())),
-        (Method::Post, p) if p.starts_with("/api/media/") => {
+    let backend = &*ctx.backend;
+    let input: serde_json::Value = serde_json::from_slice(&req.body).unwrap_or(serde_json::Value::Null);
+    match (method, path) {
+        ("GET", "/api/state") => {
+            let mut s = backend.state();
+            s["input"] = serde_json::json!(backend.input_enabled());
+            json(200, s)
+        }
+        ("GET", "/api/apps") => json(200, serde_json::json!(backend.apps())),
+        ("POST", p) if p.starts_with("/api/media/") => {
             let action = match &p["/api/media/".len()..] {
                 "toggle" => "playPause",
                 "next" => "next",
@@ -109,14 +193,14 @@ fn handle(
             backend.media(action);
             json(200, serde_json::json!({ "ok": true }))
         }
-        (Method::Post, "/api/volume") => match input["level"].as_u64() {
+        ("POST", "/api/volume") => match input["level"].as_u64() {
             Some(l) => {
                 backend.volume(l.min(100) as u8);
                 json(200, serde_json::json!({ "ok": true }))
             }
             None => fail(400, "Falta el nivel"),
         },
-        (Method::Post, "/api/say") => {
+        ("POST", "/api/say") => {
             let text = input["text"].as_str().unwrap_or("").trim();
             if text.is_empty() || text.chars().count() > MAX_SAY {
                 return fail(400, "Escribe algo de hasta 500 letras");
@@ -124,10 +208,26 @@ fn handle(
             let (ok, text) = backend.say(text);
             json(200, serde_json::json!({ "ok": ok, "text": text }))
         }
+        ("POST", "/api/input") => {
+            if !backend.input_enabled() {
+                return fail(403, "Activa «Mouse y teclado» en Ajustes → Móvil, en el PC");
+            }
+            let list = match input.get("events").and_then(|e| e.as_array()) {
+                Some(list) => list.iter().collect::<Vec<_>>(),
+                None => vec![&input],
+            };
+            if list.is_empty() || list.len() > MAX_EVENTS {
+                return fail(400, "Demasiados eventos");
+            }
+            let Some(events) = list.into_iter().map(crate::input::parse_event).collect::<Option<Vec<_>>>() else {
+                return fail(400, "Evento no válido");
+            };
+            let ok = events.iter().all(|e| backend.input(e));
+            json(200, serde_json::json!({ "ok": ok }))
+        }
         _ => fail(404, "No existe"),
     }
 }
-
 /// El servidor que corre ahora: su señal de parada y el token compartido.
 static RUNNING: Mutex<Option<(Arc<AtomicBool>, Arc<Mutex<String>>)>> = Mutex::new(None);
 
@@ -157,6 +257,13 @@ impl Backend for AppBackend {
         let out = crate::voice::act(&self.0, text.to_string());
         (out.ok, out.text)
     }
+    fn input_enabled(&self) -> bool {
+        use tauri::Manager;
+        self.0.state::<crate::settings::SettingsState>().0.lock().unwrap().remote.input
+    }
+    fn input(&self, ev: &InputEvent) -> bool {
+        crate::input::send(ev)
+    }
 }
 
 /// Arranca o para el servidor según el ajuste; crea el token la primera vez.
@@ -175,13 +282,25 @@ pub fn apply(app: &tauri::AppHandle) {
     match (enabled, running.as_ref()) {
         (true, Some((_, shared))) => *shared.lock().unwrap() = token,
         (true, None) => {
-            // Windows pedirá permiso del cortafuegos la primera vez.
-            let Ok(server) = tiny_http::Server::http(("0.0.0.0", PORT)) else { return };
+            let Some(cfg) = tls::load_or_create(&crate::settings::data_dir()).and_then(|(c, k)| tls::server_config(c, k)) else { return };
+            // Windows pedirá permiso del cortafuegos la primera vez. Si se acaba de apagar,
+            // el servidor anterior tarda unos milisegundos en soltar el puerto.
+            let mut listener = None;
+            for _ in 0..10 {
+                match TcpListener::bind(("0.0.0.0", PORT)) {
+                    Ok(l) => {
+                        listener = Some(l);
+                        break;
+                    }
+                    Err(_) => std::thread::sleep(Duration::from_millis(100)),
+                }
+            }
+            let Some(listener) = listener else { return };
             let stop = Arc::new(AtomicBool::new(false));
             let shared = Arc::new(Mutex::new(token));
-            let backend: Arc<dyn Backend> = Arc::new(AppBackend(app.clone()));
-            let (s, t) = (stop.clone(), shared.clone());
-            std::thread::spawn(move || serve(server, t, backend, s));
+            let ctx = Arc::new(Ctx::new(shared.clone(), Arc::new(AppBackend(app.clone()))));
+            let s = stop.clone();
+            std::thread::spawn(move || serve(listener, Some(cfg), ctx, s));
             *running = Some((stop, shared));
         }
         (false, Some(_)) => {
@@ -194,11 +313,16 @@ pub fn apply(app: &tauri::AppHandle) {
 }
 
 /// IP local de la interfaz con salida (puerta de enlace). Un socket UDP "conectado" no envía nada.
-fn local_ip() -> Option<std::net::IpAddr> {
-    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
-    sock.connect("203.0.113.1:9").ok()?;
-    let ip = sock.local_addr().ok()?.ip();
-    auth::is_private(ip).then_some(ip)
+/// Sin internet (p. ej. la zona Wi-Fi del móvil sin datos) se prueba con las redes privadas típicas.
+fn local_ip() -> Option<IpAddr> {
+    ["203.0.113.1:9", "192.168.0.1:9", "192.168.1.1:9", "192.168.43.1:9", "192.168.137.1:9", "10.0.0.1:9", "172.16.0.1:9"]
+        .iter()
+        .find_map(|probe| {
+            let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+            sock.connect(probe).ok()?;
+            let ip = sock.local_addr().ok()?.ip();
+            (auth::is_private(ip) && !ip.is_loopback() && !ip.is_unspecified()).then_some(ip)
+        })
 }
 
 #[derive(serde::Serialize)]
@@ -218,7 +342,7 @@ fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
         return Err(format!("No pude abrir el puerto {PORT}; ¿otro programa lo usa?"));
     }
     let ip = local_ip().ok_or("No encuentro tu red local (¿Wi-Fi conectado?)")?;
-    let url = format!("http://{ip}:{PORT}/?t={}", s.token);
+    let url = format!("https://{ip}:{PORT}/?t={}", s.token);
     let qr = qrcode::QrCode::new(url.as_bytes()).map_err(|e| e.to_string())?;
     let qr_svg = qr
         .render::<qrcode::render::svg::Color>()
@@ -268,10 +392,12 @@ pub fn favorite_apps(names: &[String], n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use std::net::TcpStream;
 
-    struct Fake;
+    #[derive(Default)]
+    struct Fake {
+        input: bool,
+        got: Mutex<Vec<InputEvent>>,
+    }
     impl Backend for Fake {
         fn state(&self) -> serde_json::Value {
             serde_json::json!({ "media": null })
@@ -284,15 +410,41 @@ mod tests {
         fn say(&self, text: &str) -> (bool, String) {
             (true, format!("ok: {text}"))
         }
+        fn input_enabled(&self) -> bool {
+            self.input
+        }
+        fn input(&self, ev: &InputEvent) -> bool {
+            self.got.lock().unwrap().push(ev.clone());
+            true
+        }
+    }
+
+    fn start_with(fake: Arc<Fake>, tls: Option<Arc<rustls::ServerConfig>>) -> (u16, Arc<AtomicBool>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let stop = Arc::new(AtomicBool::new(false));
+        let ctx = Arc::new(Ctx::new(Arc::new(Mutex::new("secreto".into())), fake));
+        let s = stop.clone();
+        std::thread::spawn(move || serve(listener, tls, ctx, s));
+        (port, stop)
     }
 
     fn start() -> (u16, Arc<AtomicBool>) {
-        let server = tiny_http::Server::http("127.0.0.1:0").unwrap();
-        let port = server.server_addr().to_ip().unwrap().port();
-        let stop = Arc::new(AtomicBool::new(false));
-        let s = stop.clone();
-        std::thread::spawn(move || serve(server, Arc::new(Mutex::new("secreto".into())), Arc::new(Fake), s));
-        (port, stop)
+        start_with(Arc::new(Fake::default()), None)
+    }
+
+    fn post(path: &str, body: &str) -> String {
+        format!(
+            "POST {path} HTTP/1.1
+Host: x
+X-Nala-Token: secreto
+Content-Type: application/json
+Content-Length: {}
+Connection: close
+
+{body}",
+            body.len()
+        )
     }
 
     /// Petición HTTP cruda; devuelve el código de estado.
@@ -350,6 +502,104 @@ mod tests {
             body.len()
         );
         assert_eq!(status(port, raw.as_bytes()), 400);
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn input_is_refused_until_enabled_in_settings() {
+        let (port, stop) = start();
+        assert_eq!(status(port, post("/api/input", r#"{"t":"click"}"#).as_bytes()), 403);
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn input_events_reach_the_pc_when_enabled() {
+        let fake = Arc::new(Fake { input: true, ..Default::default() });
+        let (port, stop) = start_with(fake.clone(), None);
+        let batch = r#"{"events":[{"t":"move","dx":5,"dy":-3},{"t":"click","b":"right"}]}"#;
+        assert_eq!(status(port, post("/api/input", batch).as_bytes()), 200);
+        assert_eq!(status(port, post("/api/input", r#"{"t":"key","k":"rm -rf"}"#).as_bytes()), 400);
+        let got = fake.got.lock().unwrap().clone();
+        assert_eq!(got, vec![InputEvent::Move { dx: 5, dy: -3 }, InputEvent::Click { button: crate::input::Button::Right, double: false }]);
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn plain_http_is_redirected_to_https() {
+        let (port, stop) = start_with(Arc::new(Fake::default()), Some(tls::test_config()));
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        c.write_all(b"GET /?t=abc HTTP/1.1
+Host: 192.168.1.8:47470
+
+").unwrap();
+        let mut out = String::new();
+        let _ = c.read_to_string(&mut out);
+        assert!(out.starts_with("HTTP/1.1 301"), "{out}");
+        assert!(out.contains("Location: https://192.168.1.8:47470/?t=abc"));
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    /// Cliente de prueba que acepta el certificado propio (como el móvil tras el aviso).
+    #[derive(Debug)]
+    struct AcceptAny(Arc<rustls::crypto::CryptoProvider>);
+    impl rustls::client::danger::ServerCertVerifier for AcceptAny {
+        fn verify_server_cert(
+            &self,
+            _: &rustls::pki_types::CertificateDer<'_>,
+            _: &[rustls::pki_types::CertificateDer<'_>],
+            _: &rustls::pki_types::ServerName<'_>,
+            _: &[u8],
+            _: rustls::pki_types::UnixTime,
+        ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+            Ok(rustls::client::danger::ServerCertVerified::assertion())
+        }
+        fn verify_tls12_signature(
+            &self,
+            m: &[u8],
+            c: &rustls::pki_types::CertificateDer<'_>,
+            d: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            rustls::crypto::verify_tls12_signature(m, c, d, &self.0.signature_verification_algorithms)
+        }
+        fn verify_tls13_signature(
+            &self,
+            m: &[u8],
+            c: &rustls::pki_types::CertificateDer<'_>,
+            d: &rustls::DigitallySignedStruct,
+        ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+            rustls::crypto::verify_tls13_signature(m, c, d, &self.0.signature_verification_algorithms)
+        }
+        fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+            self.0.signature_verification_algorithms.supported_schemes()
+        }
+    }
+
+    #[test]
+    fn api_works_over_tls() {
+        let (port, stop) = start_with(Arc::new(Fake::default()), Some(tls::test_config()));
+        let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+        let cfg = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .dangerous()
+            .with_custom_certificate_verifier(Arc::new(AcceptAny(provider)))
+            .with_no_client_auth();
+        let conn = rustls::ClientConnection::new(Arc::new(cfg), "nala.local".try_into().unwrap()).unwrap();
+        let tcp = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        tcp.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let mut tls = rustls::StreamOwned::new(conn, tcp);
+        tls.write_all(b"GET /api/state HTTP/1.1
+Host: x
+X-Nala-Token: secreto
+Connection: close
+
+").unwrap();
+        let mut out = Vec::new();
+        let _ = tls.read_to_end(&mut out);
+        let out = String::from_utf8_lossy(&out);
+        assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+        assert!(out.contains(r#""input":false"#));
         stop.store(true, Ordering::Relaxed);
     }
 

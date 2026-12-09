@@ -3,7 +3,8 @@
 
 /// Órdenes que entiende el reconocimiento sin conexión (más "abre <app>").
 pub fn offline_phrases(apps: &[String]) -> Vec<String> {
-    const FIXED: [&str; 12] = [
+    // "apaga el pc" no está a propósito: sin internet, una falsa detección no debe apagar el equipo.
+    const FIXED: [&str; 24] = [
         "pausa",
         "para la música",
         "reanuda",
@@ -16,6 +17,18 @@ pub fn offline_phrases(apps: &[String]) -> Vec<String> {
         "volumen al 20",
         "volumen al 50",
         "volumen al 80",
+        "bloquea el pc",
+        "muestra el escritorio",
+        "haz una captura de pantalla",
+        "cierra la ventana",
+        "cancela el apagado",
+        "abre descargas",
+        "abre documentos",
+        "abre configuración",
+        "abre el explorador",
+        "abre el administrador de tareas",
+        "abre youtube",
+        "abre google",
     ];
     let mut out: Vec<String> = FIXED.iter().map(|s| s.to_string()).collect();
     let mut opened = 0;
@@ -293,9 +306,10 @@ mod tests {
     #[test]
     fn has_fixed_commands_and_open_app() {
         let p = offline_phrases(&["Spotify".to_string()]);
-        for want in ["abre spotify", "pausa", "siguiente", "sube el volumen"] {
+        for want in ["abre spotify", "pausa", "siguiente", "sube el volumen", "bloquea el pc", "abre descargas"] {
             assert!(p.iter().any(|x| x == want), "falta {want}");
         }
+        assert!(!p.iter().any(|x| x.starts_with("apaga")), "sin internet no se apaga el equipo por voz");
     }
 
     #[test]
@@ -330,6 +344,6 @@ mod tests {
     fn at_most_60_apps() {
         let apps: Vec<String> = (0..100).map(|i| format!("App {i}")).collect();
         let p = offline_phrases(&apps);
-        assert_eq!(p.iter().filter(|x| x.starts_with("abre ")).count(), 60);
+        assert_eq!(p.iter().filter(|x| x.starts_with("abre app ")).count(), 60);
     }
 }

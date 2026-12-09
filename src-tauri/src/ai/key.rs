@@ -9,7 +9,7 @@ pub fn path(dir: &Path) -> PathBuf {
 }
 
 #[cfg(windows)]
-mod dpapi {
+pub(crate) mod dpapi {
     use windows::core::w;
     use windows::Win32::Foundation::{LocalFree, HLOCAL};
     use windows::Win32::Security::Cryptography::{

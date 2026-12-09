@@ -193,6 +193,8 @@ pub struct RemoteSettings {
     /// Control desde el móvil (red local). Apagado por defecto.
     pub enabled: bool,
     pub token: String,
+    /// Mouse y teclado desde el móvil. Apagado por defecto (aparte del control normal).
+    pub input: bool,
 }
 
 /// Atajos de voz que ofrece Ajustes (Ctrl+Espacio choca con VS Code y el IME).
@@ -700,6 +702,7 @@ mod tests {
     #[test]
     fn remote_is_off_by_default() {
         let r = Settings::default().remote;
+        assert!(!r.input, "el mouse y el teclado también empiezan apagados");
         assert!(!r.enabled);
         assert_eq!(r.token, "");
     }

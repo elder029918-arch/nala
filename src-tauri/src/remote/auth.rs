@@ -27,15 +27,16 @@ pub fn authorized(token_param: Option<&str>, token: &str) -> bool {
 /// Máximo de peticiones por segundo.
 pub const PER_SECOND: u32 = 20;
 
-/// Ventana de un segundo: hasta 20 peticiones; el resto recibe 429.
+/// Ventana de un segundo: hasta `max` peticiones; el resto recibe 429.
 pub struct RateLimit {
     window: u64,
     count: u32,
+    max: u32,
 }
 
 impl RateLimit {
-    pub fn new() -> Self {
-        RateLimit { window: u64::MAX, count: 0 }
+    pub fn new(max: u32) -> Self {
+        RateLimit { window: u64::MAX, count: 0, max }
     }
     pub fn allow(&mut self, now_ms: u64) -> bool {
         let w = now_ms / 1000;
@@ -44,7 +45,7 @@ impl RateLimit {
             self.count = 0;
         }
         self.count += 1;
-        self.count <= PER_SECOND
+        self.count <= self.max
     }
 }
 
@@ -96,7 +97,7 @@ mod tests {
 
     #[test]
     fn twenty_one_requests_in_one_second_are_limited() {
-        let mut r = RateLimit::new();
+        let mut r = RateLimit::new(PER_SECOND);
         for i in 0..20 {
             assert!(r.allow(1_000 + i), "petición {i}");
         }

@@ -40,10 +40,13 @@
 </script>
 
 <h2>Móvil</h2>
-<Row label="Permitir el control desde el móvil" hint="Música, volumen, abrir apps y «Dile algo a Nala» desde el navegador del móvil">
+<Row label="Permitir el control desde el móvil" hint="Música, volumen, abrir apps y hablarle a Nala desde el navegador del móvil">
   <input type="checkbox" bind:checked={form.s.remote.enabled} onchange={toggle} />
 </Row>
 {#if form.s.remote.enabled}
+  <Row label="Mouse y teclado" hint="El móvil mueve el puntero, hace clic y escribe en el PC. Quien tenga el enlace controla el equipo">
+    <input type="checkbox" bind:checked={form.s.remote.input} onchange={save} />
+  </Row>
   {#if info}
     <div class="qr">
       <!-- SVG generado en Rust a partir de la dirección local; no viene de fuera. -->
@@ -58,7 +61,8 @@
   {:else if error}
     <p class="err">{error}</p>
   {/if}
-  <p class="note">Solo funciona en tu red local. La primera vez Windows te pedirá permiso en el cortafuegos: permite las <b>redes privadas</b>. Para dictar, usa el micrófono del teclado del móvil.</p>
+  <p class="note">Solo funciona en tu red local (o en la zona Wi-Fi del móvil, sin necesidad de datos). La primera vez Windows te pedirá permiso en el cortafuegos: permite las <b>redes privadas</b>.</p>
+  <p class="note">La conexión va cifrada con un certificado propio de este PC, así que el móvil avisará de que «no es privada» la primera vez: toca <b>Configuración avanzada → Acceder</b>. Hace falta para usar el micrófono del móvil.</p>
 {/if}
 
 <style>

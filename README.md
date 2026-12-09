@@ -55,6 +55,8 @@ npm run release        # tests + build + release/NalaSetup.exe
   con animación de muelle, **hablar con Nala** (mantén `Ctrl + Espacio`, habla y suelta, o di
   "oye Nala"): abre apps del menú Inicio, controla la música y el volumen, pone música de lo que
   pidas o pregunta en el chat; y **control desde el móvil** (Ajustes → Móvil, con código QR).
+- **Fase 9.1:** el móvil como mouse y teclado, micrófono en la página del móvil (ahora HTTPS), y
+  Nala abre carpetas, Configuración, webs y archivos, busca en la web y controla el equipo.
 
 ## Hablar con Nala (voz)
 
@@ -72,11 +74,41 @@ npm run release        # tests + build + release/NalaSetup.exe
 ## Control desde el móvil
 
 Ajustes → Móvil → "Permitir el control desde el móvil" (apagado por defecto). Escanea el código QR
-con el móvil conectado a la misma Wi‑Fi: verás lo que suena, anterior/pausa/siguiente, volumen,
-botones para abrir apps y "Dile algo a Nala". La primera vez Windows pide permiso en el
-**cortafuegos**: permite las **redes privadas**. Solo responde a equipos de tu red local, con un
-token secreto (botón para generar uno nuevo) y como mucho 20 peticiones por segundo; usa el puerto
-47470.
+con el móvil conectado a la misma Wi‑Fi (o con el PC conectado a la zona Wi‑Fi del móvil, que no
+necesita datos). La página tiene tres pestañas:
+
+- **Inicio:** "Dile algo a Nala" escrito o hablado (🎤), lo que suena, volumen, apps y botones de
+  equipo (bloquear, escritorio, captura, apagar con 60 s para cancelar).
+- **Mouse:** un dedo mueve el puntero y un toque hace clic; dos dedos desplazan y un toque con dos
+  dedos es clic derecho; botón "Mantener" para arrastrar.
+- **Teclado:** escribe texto en la ventana activa y teclas/atajos (Enter, flechas, copiar, pegar,
+  cambiar de app…).
+
+Mouse y teclado tienen su propio interruptor en Ajustes → Móvil, también apagado por defecto.
+Windows no deja escribir en ventanas abiertas como administrador.
+
+La conexión es **HTTPS** con un certificado propio de este PC (su clave se guarda cifrada con
+DPAPI). Como no lo firma nadie, el móvil avisa la primera vez: Configuración avanzada → Acceder. Es
+lo que permite usar el micrófono del móvil (los navegadores solo lo dejan en páginas seguras). El
+dictado del 🎤 lo hace el navegador del móvil y necesita internet en el móvil; sin internet, usa el
+micrófono del teclado.
+
+La primera vez Windows pide permiso en el **cortafuegos**: permite las **redes privadas**. Solo
+responde a equipos de tu red local, con un token secreto (botón para generar uno nuevo) y límite de
+peticiones; usa el puerto 47470.
+
+## Qué puede abrir y hacer Nala
+
+"Abre …" busca, por este orden: una app con ese nombre, carpetas (Descargas, Documentos,
+Escritorio, Imágenes, Papelera…), páginas de Configuración (Bluetooth, Wi‑Fi, pantalla, sonido,
+Windows Update…), herramientas de Windows (Administrador de tareas, Panel de control, símbolo del
+sistema…), webs conocidas (YouTube, Gmail, Netflix, WhatsApp Web…), una dirección ("google punto
+com"), y archivos recientes o del Escritorio, Documentos y Descargas. Por seguridad, nunca abre por
+voz instaladores ni scripts (.exe, .bat, .ps1, .msi…) de esas carpetas.
+
+También: "busca … (en YouTube)", "bloquea el PC", "apaga / reinicia el PC" (60 s de margen; "cancela
+el apagado"), "haz una captura de pantalla", "muestra el escritorio", "cierra la ventana" y "teclea
+…" / "escribe aquí …" para escribir en la ventana activa.
 
 ## Activar las notificaciones (una vez por PC)
 

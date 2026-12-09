@@ -26,7 +26,7 @@ it('fase 7: lastSeenVersion vacío y notificaciones activadas con vista previa',
   expect(defaultSettings.voice).toEqual({ enabled: true, shortcut: 'Ctrl+Space', wakeWord: true });
   expect(defaultSettings.ai.model).toBe('openai/gpt-oss-120b');
   expect(AI_MODELS).not.toContain('llama-3.3-70b-versatile');
-  expect(defaultSettings.remote).toEqual({ enabled: false, token: '' });
+  expect(defaultSettings.remote).toEqual({ enabled: false, token: '', input: false });
 });
 
 it('fase 7: la página Hoy va después de Inicio', () => {

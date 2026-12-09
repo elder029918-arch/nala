@@ -2,70 +2,170 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
 <title>Nala</title>
 <style>
   :root { color-scheme: dark; --accent: #bf5af2; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin: 0; min-height: 100vh; background: #000; color: #fff; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding: max(18px, env(safe-area-inset-top)) 18px 28px; }
-  h1 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 14px; }
-  .card { background: #111113; border-radius: 22px; padding: 16px; margin-bottom: 14px; }
+  html, body { overscroll-behavior: none; }
+  body { margin: 0; min-height: 100vh; background: #000; color: #fff; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding: max(14px, env(safe-area-inset-top)) 16px calc(86px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
+  .card { background: #111113; border-radius: 22px; padding: 16px; margin-bottom: 12px; }
   .now { display: flex; gap: 14px; align-items: center; }
-  .art { width: 64px; height: 64px; border-radius: 14px; background: #1c1c1f; object-fit: cover; flex-shrink: 0; }
+  .art { width: 60px; height: 60px; border-radius: 14px; background: #1c1c1f; object-fit: cover; flex-shrink: 0; }
   .meta { min-width: 0; }
   .title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .artist { opacity: .6; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .controls { display: flex; justify-content: center; gap: 22px; margin-top: 16px; }
-  button { font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 999px; cursor: pointer; transition: transform .12s, background .12s; }
-  button:active { transform: scale(.92); background: #2c2c2e; }
-  .ctl { width: 54px; height: 54px; font-size: 20px; }
-  .ctl.main { width: 64px; height: 64px; background: #fff; color: #000; }
+  .controls { display: flex; justify-content: center; gap: 22px; margin-top: 14px; }
+  button { font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 999px; cursor: pointer; transition: transform .12s, background .12s; user-select: none; -webkit-user-select: none; }
+  button:active { transform: scale(.94); background: #2c2c2e; }
+  .ctl { width: 52px; height: 52px; font-size: 19px; }
+  .ctl.main { width: 62px; height: 62px; background: #fff; color: #000; }
   label { display: block; font-size: 12px; opacity: .6; margin-bottom: 8px; }
   input[type=range] { width: 100%; accent-color: var(--accent); }
-  .apps { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  .apps button { padding: 12px 10px; border-radius: 14px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .grid.three { grid-template-columns: repeat(3, 1fr); }
+  .grid.four { grid-template-columns: repeat(4, 1fr); }
+  .grid button { padding: 12px 8px; border-radius: 14px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   form { display: flex; gap: 8px; }
-  input[type=text] { flex: 1; min-width: 0; font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 14px; padding: 12px 14px; outline: none; }
-  input[type=text]:focus { box-shadow: 0 0 0 2px var(--accent); }
-  form button { padding: 0 18px; border-radius: 14px; background: var(--accent); font-weight: 700; }
+  input[type=text], textarea { flex: 1; min-width: 0; font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 14px; padding: 12px 14px; outline: none; resize: none; }
+  input[type=text]:focus, textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
+  .go { padding: 0 18px; border-radius: 14px; background: var(--accent); font-weight: 700; }
+  .mic { width: 48px; flex-shrink: 0; border-radius: 14px; font-size: 20px; }
+  .mic.on { background: #ff453a; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .6; } }
   .reply { font-size: 13px; margin-top: 10px; min-height: 1.4em; opacity: .85; }
   .reply.err { color: #ff453a; }
-  .msg { text-align: center; opacity: .6; padding: 40px 0; }
+  .msg { text-align: center; opacity: .6; padding: 40px 12px; }
+  .hidden { display: none !important; }
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.92); backdrop-filter: blur(12px); border-top: 1px solid #1c1c1f; }
+  .tabs button { flex: 1; padding: 12px 0; border-radius: 14px; background: transparent; font-weight: 600; opacity: .6; }
+  .tabs button.sel { background: #1c1c1f; opacity: 1; color: var(--accent); }
+  .pad { height: 52vh; min-height: 260px; border-radius: 22px; background: #111113; border: 1px solid #1c1c1f; touch-action: none; display: flex; align-items: center; justify-content: center; color: #ffffff40; font-size: 13px; text-align: center; padding: 20px; user-select: none; -webkit-user-select: none; }
+  .pad.active { border-color: var(--accent); }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .buttons button { padding: 18px 0; border-radius: 16px; font-weight: 600; }
+  .buttons button.on { background: var(--accent); }
+  .sens { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; opacity: .8; }
+  .sens input { flex: 1; }
 </style>
 </head>
 <body>
 <h1>Nala · control</h1>
 <div id="app">
-  <div class="card">
-    <div class="now">
-      <img class="art" id="art" alt="">
-      <div class="meta"><div class="title" id="title">Nada sonando</div><div class="artist" id="artist"></div></div>
+  <!-- Inicio -->
+  <section id="tab-home">
+    <div class="card">
+      <label for="say">Dile algo a Nala</label>
+      <form id="form">
+        <button type="button" class="mic" id="mic" aria-label="Hablar">🎤</button>
+        <input type="text" id="say" maxlength="500" placeholder="«abre YouTube», «bloquea el PC»…" autocomplete="off">
+        <button class="go">Ir</button>
+      </form>
+      <div class="reply" id="reply"></div>
     </div>
-    <div class="controls">
-      <button class="ctl" data-media="prev" aria-label="Anterior">⏮</button>
-      <button class="ctl main" id="play" data-media="toggle" aria-label="Reproducir o pausar">▶</button>
-      <button class="ctl" data-media="next" aria-label="Siguiente">⏭</button>
+    <div class="card">
+      <div class="now">
+        <img class="art" id="art" alt="">
+        <div class="meta"><div class="title" id="title">Nada sonando</div><div class="artist" id="artist"></div></div>
+      </div>
+      <div class="controls">
+        <button class="ctl" data-media="prev" aria-label="Anterior">⏮</button>
+        <button class="ctl main" id="play" data-media="toggle" aria-label="Reproducir o pausar">▶</button>
+        <button class="ctl" data-media="next" aria-label="Siguiente">⏭</button>
+      </div>
     </div>
-  </div>
-  <div class="card">
-    <label for="vol">Volumen</label>
-    <input type="range" id="vol" min="0" max="100" step="5" value="50">
-  </div>
-  <div class="card">
-    <label>Abrir</label>
-    <div class="apps" id="apps"></div>
-  </div>
-  <div class="card">
-    <label for="say">Dile algo a Nala</label>
-    <form id="form"><input type="text" id="say" maxlength="500" placeholder="«pon música de Shakira»" autocomplete="off"><button>Ir</button></form>
-    <div class="reply" id="reply"></div>
-  </div>
+    <div class="card">
+      <label for="vol">Volumen</label>
+      <input type="range" id="vol" min="0" max="100" step="5" value="50">
+    </div>
+    <div class="card">
+      <label>Abrir</label>
+      <div class="grid" id="apps"></div>
+    </div>
+    <div class="card">
+      <label>Equipo</label>
+      <div class="grid four">
+        <button data-say="bloquea el pc">Bloquear</button>
+        <button data-say="muestra el escritorio">Escritorio</button>
+        <button data-say="haz una captura de pantalla">Captura</button>
+        <button id="off">Apagar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Mouse -->
+  <section id="tab-mouse" class="hidden">
+    <div class="needs-input">
+      <div class="pad" id="pad">Desliza un dedo para mover · toca para clic<br>dos dedos: desplazar · toque con dos dedos: clic derecho</div>
+      <div class="buttons">
+        <button id="left">Izquierdo</button>
+        <button id="hold">Mantener</button>
+        <button id="right">Derecho</button>
+      </div>
+      <div class="sens"><span>Velocidad</span><input type="range" id="speed" min="1" max="5" step="0.5" value="2.5"></div>
+    </div>
+  </section>
+
+  <!-- Teclado -->
+  <section id="tab-keys" class="hidden">
+    <div class="needs-input">
+      <div class="card">
+        <label for="typed">Escribir en el PC (donde esté el cursor)</label>
+        <form id="type-form">
+          <textarea id="typed" rows="2" maxlength="500" placeholder="Escribe o dicta con el teclado…"></textarea>
+          <button class="go">Enviar</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="grid four">
+          <button data-key="esc">Esc</button>
+          <button data-key="tab">Tab</button>
+          <button data-key="backspace">⌫</button>
+          <button data-key="enter">Enter</button>
+          <button data-key="home">Inicio</button>
+          <button data-key="up">↑</button>
+          <button data-key="end">Fin</button>
+          <button data-key="delete">Supr</button>
+          <button data-key="left">←</button>
+          <button data-key="down">↓</button>
+          <button data-key="right">→</button>
+          <button data-key="space">Espacio</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="grid three">
+          <button data-key="copy">Copiar</button>
+          <button data-key="paste">Pegar</button>
+          <button data-key="undo">Deshacer</button>
+          <button data-key="selectall">Todo</button>
+          <button data-key="alttab">Cambiar app</button>
+          <button data-key="win">Inicio ⊞</button>
+          <button data-key="newtab">Nueva pestaña</button>
+          <button data-key="closetab">Cerrar pestaña</button>
+          <button data-key="f5">Recargar</button>
+          <button data-key="f11">Pantalla completa</button>
+          <button data-key="taskview">Ventanas</button>
+          <button data-key="altf4">Cerrar app</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <p class="msg hidden" id="no-input">El mouse y el teclado están apagados.<br>Actívalos en el PC: Ajustes → Móvil → <b>Mouse y teclado</b>.</p>
 </div>
+<nav class="tabs" id="tabs">
+  <button data-tab="home" class="sel">Inicio</button>
+  <button data-tab="mouse">Mouse</button>
+  <button data-tab="keys">Teclado</button>
+</nav>
 <script>
   const token = new URLSearchParams(location.search).get('t') || '';
   const $ = (id) => document.getElementById(id);
+  let inputEnabled = false;
+  let tab = 'home';
+
   async function api(path, body) {
     const r = await fetch(path, {
       method: body === undefined ? 'GET' : 'POST',
@@ -77,7 +177,21 @@
   }
   function lost() {
     $('app').innerHTML = '<p class="msg">Este enlace ya no vale. Escanea el código QR de Ajustes → Móvil otra vez.</p>';
+    $('tabs').classList.add('hidden');
   }
+
+  // ---------- Pestañas ----------
+  function showTab(name) {
+    tab = name;
+    for (const t of ['home', 'mouse', 'keys']) $('tab-' + t).classList.toggle('hidden', t !== name);
+    document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === name));
+    const needs = name !== 'home';
+    $('no-input').classList.toggle('hidden', !needs || inputEnabled);
+    document.querySelectorAll('.needs-input').forEach((e) => e.classList.toggle('hidden', !inputEnabled));
+  }
+  document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+  // ---------- Estado ----------
   async function refresh() {
     try {
       const s = await api('/api/state');
@@ -86,12 +200,15 @@
       $('artist').textContent = m ? m.artist : '';
       $('play').textContent = m && m.playing ? '⏸' : '▶';
       if (m && m.art) $('art').src = m.art; else $('art').removeAttribute('src');
+      if (s.input !== inputEnabled) { inputEnabled = !!s.input; showTab(tab); }
     } catch (e) { if (e.message === 'auth') { lost(); clearInterval(timer); } }
   }
   document.querySelectorAll('[data-media]').forEach((b) =>
     b.addEventListener('click', () => api('/api/media/' + b.dataset.media, {}).then(() => setTimeout(refresh, 400)).catch(() => {})),
   );
   $('vol').addEventListener('change', (e) => api('/api/volume', { level: Number(e.target.value) }).catch(() => {}));
+
+  // ---------- Hablar con Nala ----------
   async function say(text) {
     $('reply').className = 'reply';
     $('reply').textContent = '…';
@@ -106,6 +223,62 @@
     const t = $('say').value.trim();
     if (t) { say(t); $('say').value = ''; }
   });
+  document.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => say(b.dataset.say)));
+  $('off').addEventListener('click', () => {
+    if (confirm('¿Apagar el PC? Tendrás 60 segundos para cancelarlo desde aquí.')) {
+      say('apaga el pc');
+      setTimeout(() => {
+        if (confirm('El PC se apagará en 60 s. ¿Cancelar el apagado?')) say('cancela el apagado');
+      }, 300);
+    }
+  });
+
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null;
+  $('mic').addEventListener('click', () => {
+    if (rec) { rec.stop(); return; }
+    if (!window.isSecureContext) {
+      $('reply').className = 'reply err';
+      $('reply').textContent = 'El micrófono necesita la página segura (https). Vuelve a escanear el QR de Ajustes → Móvil.';
+      return;
+    }
+    if (!Recognition) {
+      $('reply').className = 'reply err';
+      $('reply').textContent = 'Este navegador no deja dictar aquí. Usa el micrófono del teclado del móvil.';
+      $('say').focus();
+      return;
+    }
+    rec = new Recognition();
+    rec.lang = 'es-ES';
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    rec.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) finalText += r[0].transcript; else interim += r[0].transcript;
+      }
+      $('say').value = (finalText + interim).trim();
+    };
+    rec.onerror = (ev) => {
+      $('reply').className = 'reply err';
+      $('reply').textContent = ev.error === 'not-allowed' ? 'Permite el micrófono para esta página en el navegador.'
+        : ev.error === 'network' ? 'El dictado del navegador necesita internet en el móvil. Usa el micrófono del teclado.'
+        : ev.error === 'no-speech' ? 'No te oí. Toca 🎤 e inténtalo otra vez.' : 'No pude escucharte.';
+    };
+    rec.onend = () => {
+      $('mic').classList.remove('on');
+      rec = null;
+      const t = $('say').value.trim();
+      if (finalText.trim() && t) { say(t); $('say').value = ''; }
+    };
+    $('mic').classList.add('on');
+    $('reply').className = 'reply';
+    $('reply').textContent = 'Te escucho…';
+    rec.start();
+  });
+
   api('/api/apps').then((apps) => {
     for (const name of apps) {
       const b = document.createElement('button');
@@ -114,6 +287,86 @@
       $('apps').appendChild(b);
     }
   }).catch(() => {});
+
+  // ---------- Mouse y teclado ----------
+  // Los movimientos se juntan y se mandan de uno en uno: nunca hay más de una petición en vuelo.
+  const pending = { dx: 0, dy: 0, wheel: 0 };
+  const queue = [];
+  let busy = false;
+  async function flush() {
+    if (busy) return;
+    const events = [];
+    const dx = Math.trunc(pending.dx), dy = Math.trunc(pending.dy), wheel = Math.trunc(pending.wheel);
+    if (dx || dy) { events.push({ t: 'move', dx, dy }); pending.dx -= dx; pending.dy -= dy; }
+    if (wheel) { events.push({ t: 'scroll', dy: wheel }); pending.wheel -= wheel; }
+    events.push(...queue.splice(0, 30));
+    if (!events.length) return;
+    busy = true;
+    try {
+      const r = await api('/api/input', { events });
+      if (r && r.ok === false && r.text) { inputEnabled = false; showTab(tab); }
+    } catch (e) { if (e.message === 'auth') lost(); }
+    busy = false;
+    if (queue.length || Math.abs(pending.dx) >= 1 || Math.abs(pending.dy) >= 1 || Math.abs(pending.wheel) >= 1) flush();
+  }
+  function send(ev) { queue.push(ev); flush(); }
+
+  const pad = $('pad');
+  let touches = {}, start = 0, moved = 0, maxFingers = 0, last = null;
+  const speed = () => Number($('speed').value);
+  function center(list) {
+    let x = 0, y = 0;
+    for (const t of list) { x += t.clientX; y += t.clientY; }
+    return { x: x / list.length, y: y / list.length };
+  }
+  pad.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    if (e.touches.length === 1) { start = Date.now(); moved = 0; maxFingers = 0; }
+    maxFingers = Math.max(maxFingers, e.touches.length);
+    last = center(e.touches);
+    pad.classList.add('active');
+  }, { passive: false });
+  pad.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    const c = center(e.touches);
+    const dx = c.x - last.x, dy = c.y - last.y;
+    last = c;
+    moved += Math.abs(dx) + Math.abs(dy);
+    if (e.touches.length >= 2) {
+      // Dos dedos: desplazamiento natural (los dedos arrastran el contenido).
+      pending.wheel += dy * 4;
+    } else {
+      const v = Math.hypot(dx, dy);
+      const gain = speed() * (1 + Math.min(v, 30) / 12);
+      pending.dx += dx * gain;
+      pending.dy += dy * gain;
+    }
+    flush();
+  }, { passive: false });
+  pad.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    if (e.touches.length > 0) { last = center(e.touches); return; }
+    pad.classList.remove('active');
+    if (Date.now() - start < 250 && moved < 10) send({ t: 'click', b: maxFingers >= 2 ? 'right' : 'left' });
+  }, { passive: false });
+
+  $('left').addEventListener('click', () => send({ t: 'click', b: 'left' }));
+  $('right').addEventListener('click', () => send({ t: 'click', b: 'right' }));
+  let holding = false;
+  $('hold').addEventListener('click', () => {
+    holding = !holding;
+    $('hold').classList.toggle('on', holding);
+    $('hold').textContent = holding ? 'Soltar' : 'Mantener';
+    send({ t: holding ? 'down' : 'up', b: 'left' });
+  });
+
+  document.querySelectorAll('[data-key]').forEach((b) => b.addEventListener('click', () => send({ t: 'key', k: b.dataset.key })));
+  $('type-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = $('typed').value;
+    if (t) { send({ t: 'text', s: t }); $('typed').value = ''; }
+  });
+
   refresh();
   const timer = setInterval(refresh, 2000);
 </script>
