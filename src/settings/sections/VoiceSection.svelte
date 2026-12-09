@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { invoke } from '@tauri-apps/api/core';
   import Row from '../Row.svelte';
+  import VoiceTraining from './VoiceTraining.svelte';
   import { form, save } from '../controls.svelte';
 
   type Speech = 'ok' | 'noSpanish' | 'noMic';
@@ -53,8 +54,10 @@
   {:else}
     Sin clave de Groq, Nala entiende órdenes fijas sin internet. Pega tu clave en «Pregúntale a Nala» para entender cualquier frase.
   {/if}
-  Ejemplos: «abre Spotify», «pausa», «siguiente», «sube el volumen», «pon música de Bad Bunny».
+  Ejemplos: «ábreme Spotify», «pásala», «bájale», «súbele», «ponme música de Diomedes».
 </p>
+
+<VoiceTraining groq={status?.groq ?? false} />
 
 <style>
   .warn { font-size: 12px; color: #ffd60a; opacity: 0.9; margin: -4px 0 10px; line-height: 1.5; }

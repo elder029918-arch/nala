@@ -3,8 +3,9 @@ use crate::ai::provider::AiError;
 
 pub const MODEL: &str = "whisper-large-v3-turbo";
 
-/// Envía el WAV a `{base}/audio/transcriptions` y devuelve el texto.
-pub fn transcribe(base: &str, key: &str, wav: Vec<u8>) -> Result<String, AiError> {
+/// Envía el WAV a `{base}/audio/transcriptions` y devuelve el texto. `prompt`: pistas de acento
+/// y vocabulario para Whisper (vacío: sin pistas).
+pub fn transcribe(base: &str, key: &str, wav: Vec<u8>, prompt: &str) -> Result<String, AiError> {
     const B: &str = "nala-voz-7f3a9c";
     let mut body = Vec::with_capacity(wav.len() + 512);
     let field = |body: &mut Vec<u8>, name: &str, value: &str| {
@@ -15,6 +16,9 @@ pub fn transcribe(base: &str, key: &str, wav: Vec<u8>) -> Result<String, AiError
     field(&mut body, "model", MODEL);
     field(&mut body, "language", "es");
     field(&mut body, "response_format", "json");
+    if !prompt.is_empty() {
+        field(&mut body, "prompt", prompt);
+    }
     body.extend_from_slice(
         format!("--{B}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"voz.wav\"\r\nContent-Type: audio/wav\r\n\r\n")
             .as_bytes(),
@@ -45,7 +49,8 @@ mod tests {
             if let Ok(mut req) = server.recv() {
                 let mut sink = Vec::new();
                 let _ = req.as_reader().read_to_end(&mut sink);
-                let ok = String::from_utf8_lossy(&sink).contains(MODEL);
+                let sent = String::from_utf8_lossy(&sink);
+                let ok = sent.contains(MODEL) && (!sent.contains("name=\"prompt\"") || sent.contains("costa caribe"));
                 let (code, text) = if ok { (status, body) } else { (400, "sin modelo") };
                 let _ = req.respond(tiny_http::Response::from_string(text).with_status_code(code));
             }
@@ -56,11 +61,17 @@ mod tests {
     #[test]
     fn returns_the_text() {
         let base = serve(200, r#"{"text":" Abre Spotify "}"#);
-        assert_eq!(transcribe(&base, "k", vec![1, 2, 3]).unwrap(), "Abre Spotify");
+        assert_eq!(transcribe(&base, "k", vec![1, 2, 3], "").unwrap(), "Abre Spotify");
     }
 
     #[test]
     fn bad_key() {
-        assert_eq!(transcribe(&serve(401, "{}"), "k", vec![1]), Err(AiError::InvalidKey));
+        assert_eq!(transcribe(&serve(401, "{}"), "k", vec![1], ""), Err(AiError::InvalidKey));
+    }
+
+    #[test]
+    fn sends_the_accent_prompt() {
+        let base = serve(200, r#"{"text":"pásala"}"#);
+        assert_eq!(transcribe(&base, "k", vec![1], "Español de Colombia, costa caribe").unwrap(), "pásala");
     }
 }

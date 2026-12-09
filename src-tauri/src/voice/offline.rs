@@ -58,9 +58,17 @@ pub fn wake_phrases(phrases: &[String]) -> Vec<String> {
 
 pub const WAKE: &str = "oye nala";
 
-/// Primer idioma español instalado para el reconocimiento (etiquetas BCP-47).
+/// Español instalado para el reconocimiento (etiquetas BCP-47): el de Colombia o el latino
+/// antes que el de España, que entiende peor el acento costeño.
 pub fn pick_spanish(tags: &[String]) -> Option<String> {
-    tags.iter().find(|t| t.to_lowercase().starts_with("es")).cloned()
+    const ORDER: [&str; 4] = ["es-co", "es-419", "es-us", "es-mx"];
+    let lower = |t: &String| t.to_lowercase();
+    ORDER
+        .iter()
+        .find_map(|want| tags.iter().find(|t| lower(t) == *want))
+        .or_else(|| tags.iter().find(|t| lower(t).starts_with("es") && lower(t) != "es-es"))
+        .or_else(|| tags.iter().find(|t| lower(t).starts_with("es")))
+        .cloned()
 }
 
 /// Confianza del reconocedor de Windows (sin depender de WinRT en los tests).
@@ -301,6 +309,15 @@ mod tests {
         let tags = vec!["en-US".to_string(), "es-MX".to_string(), "es-ES".to_string()];
         assert_eq!(pick_spanish(&tags).as_deref(), Some("es-MX"));
         assert_eq!(pick_spanish(&["en-US".to_string()]), None);
+    }
+
+    #[test]
+    fn prefers_latin_american_spanish() {
+        let t = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(pick_spanish(&t(&["es-ES", "es-MX"])).as_deref(), Some("es-MX"));
+        assert_eq!(pick_spanish(&t(&["es-ES", "es-MX", "es-CO"])).as_deref(), Some("es-CO"));
+        assert_eq!(pick_spanish(&t(&["es-ES", "es-US"])).as_deref(), Some("es-US"));
+        assert_eq!(pick_spanish(&t(&["es-ES"])).as_deref(), Some("es-ES"));
     }
 
     #[test]

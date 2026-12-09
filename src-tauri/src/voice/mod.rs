@@ -2,6 +2,7 @@
 //! El audio y lo transcrito solo viven en memoria: nunca se escriben a disco ni a logs.
 pub mod audio;
 pub mod capture;
+pub mod dialect;
 pub mod offline;
 pub mod stt;
 
@@ -163,10 +164,11 @@ fn session(app: &AppHandle, stop: &AtomicBool, end_on_silence: bool) {
     emit(app, VoiceEvent::thinking(None));
     let wav = audio::wav_bytes(&pcm, audio::RATE);
     drop(pcm);
-    match stt::transcribe(crate::ai::groq::BASE, &key, wav) {
+    let (prompt, fixes) = hints(app);
+    match stt::transcribe(crate::ai::groq::BASE, &key, wav, &prompt) {
         Ok(text) if text.trim().is_empty() => emit(app, VoiceEvent::error("No te entendí")),
         Ok(text) => {
-            act(app, text);
+            act(app, dialect::apply_fixes(&text, &fixes));
         }
         Err(crate::ai::provider::AiError::Offline) => {
             *OFFLINE_AT.lock().unwrap() = Some(std::time::Instant::now());
@@ -175,6 +177,45 @@ fn session(app: &AppHandle, stop: &AtomicBool, end_on_silence: bool) {
         Err(e) => emit(app, VoiceEvent::error(e.message())),
     }
 }
+
+/// Pistas para Whisper (acento, «Mis palabras», correcciones y apps) y las correcciones guardadas.
+fn hints(app: &AppHandle) -> (String, Vec<crate::settings::VoiceFix>) {
+    let v = app.state::<crate::settings::SettingsState>().0.lock().unwrap().voice.clone();
+    let names: Vec<String> = crate::assistant::actions::apps_index(false).into_iter().map(|a| a.name).collect();
+    let apps = crate::remote::favorite_apps(&names, 30);
+    (dialect::whisper_prompt(&v.words, &v.fixes, &apps), v.fixes)
+}
+
+/// Entrenar a Nala (Ajustes → Voz): graba una frase hasta el silencio y devuelve lo que
+/// Whisper oyó, sin correcciones y sin ejecutar nada. El audio no se guarda.
+#[tauri::command]
+pub async fn voice_train_listen(app: AppHandle) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || train_listen(&app))
+        .await
+        .unwrap_or_else(|_| Err("Algo salió mal; inténtalo de nuevo".into()))
+}
+
+fn train_listen(app: &AppHandle) -> Result<String, String> {
+    let key = crate::ai::key::load(&crate::settings::data_dir())
+        .ok_or("Para entrenar necesito tu clave de Groq e internet (pégala en «Pregúntale a Nala»)")?;
+    let session = Session::claim(None).ok_or("Ya estoy escuchando; espera un momento")?;
+    let pcm = capture::record(&session.stop, true, Duration::from_secs(TRAIN_SECS), |_| {})?;
+    drop(session);
+    if !long_enough(pcm.len()) {
+        return Err("No te oí; acércate al micrófono".into());
+    }
+    let wav = audio::wav_bytes(&pcm, audio::RATE);
+    drop(pcm);
+    let (prompt, _) = hints(app);
+    let text = stt::transcribe(crate::ai::groq::BASE, &key, wav, &prompt).map_err(|e| e.message().to_string())?;
+    if text.trim().is_empty() {
+        return Err("No te entendí; repítelo".into());
+    }
+    Ok(text)
+}
+
+/// Tope de una frase de entrenamiento.
+const TRAIN_SECS: u64 = 8;
 
 fn key_missing() -> bool {
     crate::ai::key::load(&crate::settings::data_dir()).is_none()

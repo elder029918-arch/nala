@@ -132,8 +132,11 @@ pub fn parse_intent(text: &str) -> Intent {
     let full = normalize(text);
     let n = full.strip_prefix("oye nala ").unwrap_or(&full);
     let n = n.strip_prefix("nala ").unwrap_or(n);
-    // Palabras de "oye nala" / "nala" que se quitaron al principio.
-    let lead = full.split(' ').count() - n.split(' ').count();
+    // Cómo se habla en la costa: "bájale", "pásala", "ábreme el wasap", "porfa"...
+    let n = crate::voice::dialect::canonical(n);
+    let n = n.as_str();
+    // Palabras de "oye nala" y muletillas que se quitaron al principio (solo cuenta al teclear).
+    let lead = full.split(' ').count().saturating_sub(n.split(' ').count());
 
     if let Some(a) = system_action(n) {
         return Intent::System(a);
@@ -285,6 +288,19 @@ mod tests {
         assert_eq!(parse_intent("teclea Hola, ¿qué tal?"), Type("Hola, ¿qué tal?".into()));
         assert_eq!(parse_intent("Oye Nala, escribe aquí Nos vemos mañana."), Type("Nos vemos mañana.".into()));
         assert_eq!(parse_intent("teclea"), Chat("teclea".into()));
+    }
+
+    #[test]
+    fn understands_the_costeno_way() {
+        assert_eq!(parse_intent("Bájale al volumen"), Volume(VolumeAction::Down));
+        assert_eq!(parse_intent("súbele, porfa"), Volume(VolumeAction::Up));
+        assert_eq!(parse_intent("Pásala"), Media(MediaAction::Next));
+        assert_eq!(parse_intent("eche, quítala"), Media(MediaAction::Pause));
+        assert_eq!(parse_intent("Ábreme el wasap"), OpenApp("whatsapp".into()));
+        assert_eq!(parse_intent("ey Nala, abra Spotify pues"), OpenApp("spotify".into()));
+        assert_eq!(parse_intent("ponga champeta en yutub"), Search { query: "champeta".into(), site: Site::YouTube });
+        assert_eq!(parse_intent("bloquee el computador"), System(SystemAction::Lock));
+        assert_eq!(parse_intent("ey teclea Hola, porfa"), Type("Hola, porfa".into()));
     }
 
     #[test]

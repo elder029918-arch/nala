@@ -50,6 +50,7 @@ pub fn run() {
         .manage(lyrics::LyricsState(std::sync::Arc::new(lyrics::LyricsCache::new(settings::data_dir().join("lyrics")))))
         .invoke_handler(tauri::generate_handler![
             voice::voice_status,
+            voice::voice_train_listen,
             voice::voice_open_speech_settings,
             remote::remote_info,
             remote::remote_new_token,

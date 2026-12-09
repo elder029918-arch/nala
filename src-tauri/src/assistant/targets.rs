@@ -107,7 +107,16 @@ fn lookup(table: &[(&[&str], &str, &str)], q: &str) -> Option<Target> {
 /// Carpeta, página de Configuración o herramienta de Windows.
 pub fn builtin(query: &str) -> Option<Target> {
     let q = normalize(query);
-    let q = q.strip_prefix("mis ").or_else(|| q.strip_prefix("mi ")).filter(|r| lookup(BUILTIN, r).is_some()).unwrap_or(&q);
+    builtin_exact(&q).or_else(|| {
+        // Acento costeño: la "s" final se aspira ("lo documento", "la descarga").
+        let q = ["la ", "lo ", "el "].iter().find_map(|a| q.strip_prefix(a)).unwrap_or(&q);
+        let plural: Vec<String> = q.split(' ').map(|w| if w.ends_with('s') { w.to_string() } else { format!("{w}s") }).collect();
+        builtin_exact(&plural.join(" "))
+    })
+}
+
+fn builtin_exact(q: &str) -> Option<Target> {
+    let q = q.strip_prefix("mis ").or_else(|| q.strip_prefix("mi ")).filter(|r| lookup(BUILTIN, r).is_some()).unwrap_or(q);
     if let Some(t) = lookup(BUILTIN, q) {
         return Some(t);
     }
@@ -221,6 +230,9 @@ mod tests {
     #[test]
     fn folders_settings_and_tools() {
         assert_eq!(builtin("descargas").unwrap().target, "shell:Downloads");
+        // En la costa la "s" final se aspira: "abre lo documento".
+        assert_eq!(builtin("documento").unwrap().target, "shell:Personal");
+        assert_eq!(builtin("la descarga").unwrap().target, "shell:Downloads");
         assert_eq!(builtin("mis descargas").unwrap().target, "shell:Downloads");
         assert_eq!(builtin("la carpeta de documentos").unwrap().target, "shell:Personal");
         assert_eq!(builtin("Configuración").unwrap().target, "ms-settings:");

@@ -179,11 +179,28 @@ pub struct VoiceSettings {
     pub shortcut: String,
     /// Escucha local de "oye Nala" (reconocimiento de Windows, sin internet).
     pub wake_word: bool,
+    /// «Mis palabras»: nombres propios que Whisper debe esperar (pistas).
+    pub words: Vec<String>,
+    /// Correcciones que el usuario confirmó al entrenar a Nala.
+    pub fixes: Vec<VoiceFix>,
 }
+
+/// «Cuando oigas `heard`, entiende `meant`».
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[serde(default)]
+pub struct VoiceFix {
+    pub heard: String,
+    pub meant: String,
+}
+
+pub const MAX_VOICE_WORDS: usize = 50;
+pub const MAX_VOICE_FIXES: usize = 100;
+/// Tope de caracteres de una palabra o de cada lado de una corrección.
+pub const MAX_VOICE_TEXT: usize = 60;
 
 impl Default for VoiceSettings {
     fn default() -> Self {
-        Self { enabled: true, shortcut: "Ctrl+Space".into(), wake_word: true }
+        Self { enabled: true, shortcut: "Ctrl+Space".into(), wake_word: true, words: Vec::new(), fixes: Vec::new() }
     }
 }
 
@@ -500,6 +517,16 @@ pub fn sanitize(mut s: Settings) -> Settings {
     if !VOICE_SHORTCUTS.contains(&s.voice.shortcut.as_str()) {
         s.voice.shortcut = VoiceSettings::default().shortcut;
     }
+    let short = |t: &str| t.trim().chars().take(MAX_VOICE_TEXT).collect::<String>();
+    s.voice.words = s.voice.words.iter().map(|w| short(w)).filter(|w| !w.is_empty()).take(MAX_VOICE_WORDS).collect();
+    s.voice.fixes = s
+        .voice
+        .fixes
+        .iter()
+        .map(|f| VoiceFix { heard: short(&f.heard), meant: short(&f.meant) })
+        .filter(|f| !f.heard.is_empty() && !f.meant.is_empty())
+        .take(MAX_VOICE_FIXES)
+        .collect();
     s.mascot.idle_minutes = s.mascot.idle_minutes.clamp(1, 10);
     s.animation_speed = if s.animation_speed.is_finite() {
         s.animation_speed.clamp(0.5, 2.0)
@@ -685,6 +712,18 @@ mod tests {
         let mut s = Settings::default();
         s.voice.shortcut = "Ctrl+Alt+KeyV".into();
         assert_eq!(sanitize(s).voice.shortcut, "Ctrl+Alt+KeyV");
+    }
+
+    #[test]
+    fn voice_training_is_capped() {
+        let mut s = Settings::default();
+        s.voice.words = (0..80).map(|i| format!(" palabra{i} ")).chain(["  ".to_string()]).collect();
+        s.voice.fixes = vec![VoiceFix { heard: "x".repeat(200), meant: "Spotify".into() }, VoiceFix { heard: "".into(), meant: "a".into() }];
+        let s = sanitize(s);
+        assert_eq!(s.voice.words.len(), MAX_VOICE_WORDS);
+        assert_eq!(s.voice.words[0], "palabra0");
+        assert_eq!(s.voice.fixes.len(), 1);
+        assert_eq!(s.voice.fixes[0].heard.chars().count(), MAX_VOICE_TEXT);
     }
 
     #[test]

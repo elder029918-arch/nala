@@ -9,6 +9,12 @@ export type OpenOn = 'hover' | 'click';
 export type Ring = 'battery' | 'water' | 'tasks' | 'none';
 export type WeekStart = 'monday' | 'sunday';
 
+/** «Cuando oigas `heard`, entiende `meant`» (lo guarda el usuario al entrenar a Nala). */
+export interface VoiceFix {
+  heard: string;
+  meant: string;
+}
+
 export interface MascotSettings {
   enabled: boolean;
   idleMinutes: number;
@@ -157,7 +163,7 @@ export interface Settings {
   lastSeenVersion: string;
   notifications: { enabled: boolean; preview: boolean };
   /** Hablar con Nala: atajo de mantener pulsado y "oye Nala" local. */
-  voice: { enabled: boolean; shortcut: string; wakeWord: boolean };
+  voice: { enabled: boolean; shortcut: string; wakeWord: boolean; words: string[]; fixes: VoiceFix[] };
   /** Control desde el móvil en la red local (apagado por defecto). */
   remote: { enabled: boolean; token: string; input: boolean };
 }
@@ -232,7 +238,7 @@ export const defaultSettings: Settings = {
   },
   lastSeenVersion: '',
   notifications: { enabled: true, preview: true },
-  voice: { enabled: true, shortcut: 'Ctrl+Space', wakeWord: true },
+  voice: { enabled: true, shortcut: 'Ctrl+Space', wakeWord: true, words: [], fixes: [] },
   remote: { enabled: false, token: '', input: false },
 };
 
