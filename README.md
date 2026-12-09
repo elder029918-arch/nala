@@ -61,6 +61,9 @@ npm run release        # tests + build + release/NalaSetup.exe
   mascota es ahora un perrito golden que reacciona a todo lo que hace Nala.
 - **Fase 9.3:** Nala te contesta en voz alta, cierra apps («cierra Chrome»), pone música en
   YouTube Music, el chat escrito también hace órdenes, y «oye Nala» acepta más formas de llamarla.
+- **Fase 9.4:** los ajustes y las correcciones de voz ya no se pierden al reiniciar ni al actualizar
+  (el paquete de identidad desviaba lo que Nala escribía), y Whisper recibe un audio más limpio
+  (filtro antes de bajar a 16 kHz, volumen ajustado) con el modelo completo `whisper-large-v3`.
 
 ## Hablar con Nala (voz)
 

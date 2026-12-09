@@ -55,7 +55,9 @@ pub fn record(
     stream.play().map_err(|_| NO_MIC)?;
 
     let started = Instant::now();
-    let mut pcm: Vec<i16> = Vec::new();
+    // El audio original (mono, a la frecuencia del micrófono) se convierte al final con filtro;
+    // lo de cada turno solo sirve para el nivel y para detectar el silencio.
+    let mut native: Vec<f32> = Vec::new();
     let mut silence = Silence::new();
     let frame = channels.max(1) as usize;
     loop {
@@ -67,10 +69,10 @@ pub fn record(
             b.drain(..take).collect()
         };
         let mono = audio::to_mono_16k(&chunk, channels, rate);
+        native.extend(audio::to_mono(&chunk, channels));
         if !mono.is_empty() {
             on_level(audio::level(&mono));
             let quiet = silence.push(&mono);
-            pcm.extend_from_slice(&mono);
             if end_on_silence && quiet {
                 break;
             }
@@ -80,5 +82,5 @@ pub fn record(
         }
     }
     drop(stream);
-    Ok(pcm)
+    Ok(audio::resample_16k(&native, rate))
 }

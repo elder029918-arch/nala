@@ -161,7 +161,7 @@ fn session(app: &AppHandle, stop: &AtomicBool, end_on_silence: bool) {
         return emit(app, VoiceEvent::idle());
     }
     emit(app, VoiceEvent::thinking(None));
-    let wav = audio::wav_bytes(&pcm, audio::RATE);
+    let wav = audio::wav_bytes(&audio::for_whisper(&pcm), audio::RATE);
     drop(pcm);
     let (prompt, fixes) = hints(app);
     match stt::transcribe(crate::ai::groq::BASE, &key, wav, &prompt) {
@@ -203,7 +203,7 @@ fn train_listen(app: &AppHandle) -> Result<String, String> {
     if !long_enough(pcm.len()) {
         return Err("No te oí; acércate al micrófono".into());
     }
-    let wav = audio::wav_bytes(&pcm, audio::RATE);
+    let wav = audio::wav_bytes(&audio::for_whisper(&pcm), audio::RATE);
     drop(pcm);
     let (prompt, _) = hints(app);
     let text = stt::transcribe(crate::ai::groq::BASE, &key, wav, &prompt).map_err(|e| e.message().to_string())?;

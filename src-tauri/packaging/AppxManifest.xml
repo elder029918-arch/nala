@@ -6,13 +6,18 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap10 rescap">
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  IgnorableNamespaces="uap uap3 uap10 rescap desktop6">
   <Identity Name="Elder.Nala" Publisher="CN=Nala Elder" Version="{{VERSION}}" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>Nala</DisplayName>
     <PublisherDisplayName>Elder</PublisherDisplayName>
     <Logo>logo.png</Logo>
     <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+    <!-- Los ajustes, la clave y las correcciones de voz van a %APPDATA%\Nala de verdad, no a una
+         copia privada del paquete que Windows borra al reinstalarlo (cada actualización). -->
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
   </Properties>
   <Resources>
     <Resource Language="es-es" />
@@ -22,6 +27,7 @@
   </Dependencies>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
     <uap3:Capability Name="userNotificationListener" />
   </Capabilities>
   <Applications>

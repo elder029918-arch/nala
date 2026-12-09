@@ -1,7 +1,8 @@
 //! Transcripción con Groq Whisper. El audio va en memoria y no se guarda en ningún sitio.
 use crate::ai::provider::AiError;
 
-pub const MODEL: &str = "whisper-large-v3-turbo";
+/// El modelo completo (no "turbo"): entiende mejor los acentos y las órdenes cortas.
+pub const MODEL: &str = "whisper-large-v3";
 
 /// Envía el WAV a `{base}/audio/transcriptions` y devuelve el texto. `prompt`: pistas de acento
 /// y vocabulario para Whisper (vacío: sin pistas).

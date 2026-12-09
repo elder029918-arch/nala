@@ -23,6 +23,79 @@ pub fn to_mono_16k(samples: &[f32], channels: u16, rate: u32) -> Vec<i16> {
         .collect()
 }
 
+/// Mezcla a mono sin cambiar la frecuencia.
+pub fn to_mono(samples: &[f32], channels: u16) -> Vec<f32> {
+    let ch = channels.max(1) as usize;
+    samples.chunks(ch).map(|f| f.iter().sum::<f32>() / f.len() as f32).collect()
+}
+
+/// Remuestreo de calidad para Whisper: primero un filtro paso bajo (sinc con ventana de
+/// Blackman, corte a 7,2 kHz) para que el ruido agudo del micrófono no se convierta en
+/// sonidos falsos dentro de la voz, y después interpolación a 16 kHz.
+pub fn resample_16k(mono: &[f32], rate: u32) -> Vec<i16> {
+    if mono.is_empty() || rate == 0 {
+        return Vec::new();
+    }
+    let filtered = if rate > RATE { low_pass(mono, 7_200.0 / rate as f32) } else { mono.to_vec() };
+    let n = (filtered.len() as u64 * RATE as u64 / rate as u64) as usize;
+    let step = rate as f64 / RATE as f64;
+    (0..n)
+        .map(|i| {
+            let pos = i as f64 * step;
+            let j = pos as usize;
+            let frac = (pos - j as f64) as f32;
+            let a = filtered[j.min(filtered.len() - 1)];
+            let b = filtered[(j + 1).min(filtered.len() - 1)];
+            ((a + (b - a) * frac).clamp(-1.0, 1.0) * i16::MAX as f32) as i16
+        })
+        .collect()
+}
+
+/// FIR paso bajo; `cut`: frecuencia de corte / frecuencia de muestreo.
+fn low_pass(x: &[f32], cut: f32) -> Vec<f32> {
+    const TAPS: usize = 101;
+    let m = (TAPS - 1) as f32;
+    let pi = std::f32::consts::PI;
+    let mut h: Vec<f32> = (0..TAPS)
+        .map(|i| {
+            let t = i as f32 - m / 2.0;
+            let sinc = if t == 0.0 { 2.0 * cut } else { (2.0 * pi * cut * t).sin() / (pi * t) };
+            let w = 0.42 - 0.5 * (2.0 * pi * i as f32 / m).cos() + 0.08 * (4.0 * pi * i as f32 / m).cos();
+            sinc * w
+        })
+        .collect();
+    let sum: f32 = h.iter().sum();
+    h.iter_mut().for_each(|v| *v /= sum);
+    let half = TAPS / 2;
+    (0..x.len())
+        .map(|i| {
+            let mut acc = 0.0;
+            for (k, hk) in h.iter().enumerate() {
+                let j = i as isize + k as isize - half as isize;
+                if j >= 0 && (j as usize) < x.len() {
+                    acc += hk * x[j as usize];
+                }
+            }
+            acc
+        })
+        .collect()
+}
+
+/// Silencio que se añade delante y detrás (0,25 s): Whisper entiende mejor las frases cortas.
+pub const PAD: usize = RATE as usize / 4;
+/// Lo máximo que se sube una voz baja (más, y solo se subiría el ruido).
+pub const MAX_GAIN: f32 = 8.0;
+
+/// Clip listo para Whisper: volumen ajustado (pico al 90 %) y con silencio en los bordes.
+pub fn for_whisper(pcm: &[i16]) -> Vec<i16> {
+    let peak = pcm.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0).max(1) as f32;
+    let gain = (0.9 * i16::MAX as f32 / peak).min(MAX_GAIN);
+    let mut out = vec![0i16; PAD];
+    out.extend(pcm.iter().map(|&v| (v as f32 * gain).clamp(i16::MIN as f32, i16::MAX as f32) as i16));
+    out.extend(std::iter::repeat_n(0i16, PAD));
+    out
+}
+
 /// WAV PCM 16 bits mono.
 pub fn wav_bytes(pcm: &[i16], rate: u32) -> Vec<u8> {
     let data = (pcm.len() * 2) as u32;
@@ -90,6 +163,38 @@ mod tests {
         let out = to_mono_16k(&s, 2, 48_000);
         assert_eq!(out.len(), 1600);
         assert!((out[10] as i32 - 16383).abs() < 3);
+    }
+
+    fn tone(freq: f32, rate: u32, secs: f32) -> Vec<f32> {
+        (0..(rate as f32 * secs) as usize).map(|i| 0.5 * (2.0 * std::f32::consts::PI * freq * i as f32 / rate as f32).sin()).collect()
+    }
+
+    fn rms(x: &[i16]) -> f32 {
+        let mid = &x[x.len() / 4..x.len() * 3 / 4]; // sin los bordes del filtro
+        (mid.iter().map(|&v| (v as f32 / i16::MAX as f32).powi(2)).sum::<f32>() / mid.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn resampling_keeps_the_voice_band_and_blocks_hiss() {
+        let voice = resample_16k(&tone(1000.0, 48_000, 1.0), 48_000);
+        let hiss = resample_16k(&tone(10_000.0, 48_000, 1.0), 48_000);
+        assert_eq!(voice.len(), 16_000);
+        assert!(rms(&voice) > 0.3, "1 kHz pasa entero: {}", rms(&voice));
+        assert!(rms(&hiss) < 0.02, "10 kHz no se cuela como un tono falso de 6 kHz: {}", rms(&hiss));
+        let cd = resample_16k(&tone(1000.0, 44_100, 1.0), 44_100);
+        assert_eq!(cd.len(), 16_000);
+    }
+
+    #[test]
+    fn whisper_gets_a_padded_normalized_clip() {
+        let quiet: Vec<i16> = (0..16_000).map(|i| if i % 2 == 0 { 3000 } else { -3000 }).collect();
+        let out = for_whisper(&quiet);
+        assert_eq!(out.len(), 16_000 + 2 * PAD);
+        assert!(out[..PAD].iter().all(|&v| v == 0), "silencio delante");
+        let peak = out.iter().map(|v| v.unsigned_abs()).max().unwrap();
+        assert!(peak > 20_000, "la voz baja se sube: {peak}");
+        let noise: Vec<i16> = vec![30; 16_000];
+        assert!(for_whisper(&noise).iter().all(|v| v.unsigned_abs() <= 30 * MAX_GAIN as u16), "el ruido no se dispara");
     }
 
     #[test]

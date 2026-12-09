@@ -633,13 +633,22 @@ pub fn load_from(dir: &Path) -> Settings {
     }
 }
 
-/// Guarda los ajustes de forma atómica (archivo temporal + renombrar).
+/// Guarda los ajustes: de forma atómica (temporal + renombrar) y, si Windows no deja,
+/// escribiendo el archivo directamente. Después comprueba que en el disco quedó lo guardado:
+/// unos ajustes que solo viven en memoria se pierden al reiniciar o actualizar.
 pub fn save_to(dir: &Path, s: &Settings) -> io::Result<()> {
     fs::create_dir_all(dir)?;
+    let path = dir.join(FILE);
     let tmp = dir.join(format!("{FILE}.tmp"));
     let json = serde_json::to_string_pretty(s).map_err(io::Error::other)?;
-    fs::write(&tmp, json)?;
-    fs::rename(&tmp, dir.join(FILE))
+    if fs::write(&tmp, &json).and_then(|_| fs::rename(&tmp, &path)).is_err() {
+        let _ = fs::remove_file(&tmp);
+        fs::write(&path, &json)?;
+    }
+    if fs::read_to_string(&path)? != json {
+        return Err(io::Error::other(format!("Windows no dejó guardar en {}", path.display())));
+    }
+    Ok(())
 }
 
 pub struct SettingsState(pub Mutex<Settings>);
@@ -763,6 +772,18 @@ mod tests {
         let d = tempdir().unwrap();
         let mut s = Settings::default();
         s.user_name = "Ana".into();
+        save_to(d.path(), &s).unwrap();
+        assert_eq!(load_from(d.path()), s);
+    }
+
+    #[test]
+    fn saves_even_when_the_temp_file_cannot_be_written() {
+        let d = tempdir().unwrap();
+        save_to(d.path(), &Settings::default()).unwrap();
+        // Algo ocupa el nombre del temporal (o Windows no deja renombrar): se escribe directo.
+        fs::create_dir(d.path().join("settings.json.tmp")).unwrap();
+        let mut s = Settings::default();
+        s.voice.fixes.push(VoiceFix { heard: "kitana".into(), meant: "quítala".into() });
         save_to(d.path(), &s).unwrap();
         assert_eq!(load_from(d.path()), s);
     }

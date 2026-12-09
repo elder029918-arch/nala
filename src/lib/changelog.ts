@@ -6,6 +6,7 @@ export const CHANGELOG: Record<string, string[]> = {
   '0.4.0': ['Estantería: arrastra archivos al notch', 'Historial del portapapeles', 'OCR con Ctrl + Alt + T'],
   '0.5.0': ['Pregúntale a Nala con Ctrl + Alt + Space', 'Matemática y divisas en el chat', 'Traducción con Tab'],
   '0.6.0': ['Clima de tu ciudad', 'Horas de oración calculadas en tu PC', 'Página de widgets: reloj mundial, luna, cuenta atrás y más'],
+  '0.9.1': ['Nala te contesta en voz alta y cierra apps', 'Entiende el acento costeño y se entrena con tu voz', 'Tus ajustes ya no se pierden al actualizar', 'La mascota es un perrito golden'],
   '0.9.0': ['Suelta archivos y carpetas en el notch', 'Habla con Nala: Ctrl+Espacio o "oye Nala"', 'Controla Nala desde el móvil', 'Notch más rápido y con animaciones nuevas'],
   '0.8.0': ['Suelta archivos directamente en el notch', 'Flechas y gesto del touchpad para cambiar de página', 'Opción para ocultar el notch cuando no lo usas', 'Nuevo estilo negro y color, y Ajustes renovados'],
   '0.7.0': ['Notificaciones de Windows en el notch', 'Página "Hoy" con el resumen de tu semana', 'Nala se actualiza sola desde GitHub', 'Novedades y "Acerca de" en Ajustes'],
