@@ -3,15 +3,19 @@
   import { get } from 'svelte/store';
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
-  import { initial, step, type MascotEvent, type MascotState } from './machine';
+  import { initial, step, type IdleAnim, type MascotEvent, type MascotState, type VoiceStateName } from './machine';
   import { mascotVisible, mascotReacting } from './visible';
   import { settings, SIZE_SCALE } from '../lib/settings';
+  import { media } from '../lib/media';
   import type { PowerPayload } from '../lib/power';
+  import type { AiEvent } from '../features/chat/logic';
   import { hitArea, refreshHitArea } from '../notch/hitRect';
+  import Pup from './Pup.svelte';
   import { t } from '../lib/i18n/es';
 
   const TICK_MS = 250;
-  const SIZE = 64;
+  const SIZE = 76;
+  const IDLE_ANIMS: IdleAnim[] = ['yawn', 'scratch', 'sniff'];
 
   let st = $state<MascotState>(initial());
   let fullscreen = $state(false);
@@ -38,32 +42,52 @@
       listen<{ kind: 'away' | 'returned' }>('nala://presence', (e) => dispatch({ kind: e.payload.kind })),
       listen<PowerPayload>('nala://battery', (e) => onPower(e.payload)),
       listen<boolean>('nala://fullscreen', (e) => (fullscreen = e.payload)),
+      listen<{ state: VoiceStateName }>('nala://voice', (e) => dispatch({ kind: 'voice', state: e.payload.state })),
+      listen<string[]>('nala://drop', () => dispatch({ kind: 'drop' })),
+      listen<AiEvent>('nala://ai', (e) => {
+        if (e.payload.error) dispatch({ kind: 'voice', state: 'error' });
+        else if (e.payload.done) dispatch({ kind: 'chat' });
+      }),
     ];
+    // Al empezar a sonar música, baila un rato.
+    let wasPlaying = get(media)?.playing ?? false;
+    const unMedia = media.subscribe((m) => {
+      const playing = m?.playing ?? false;
+      if (playing && !wasPlaying) dispatch({ kind: 'music', playing: true });
+      wasPlaying = playing;
+    });
     invoke<PowerPayload | null>('get_power').then((p) => p && onPower({ ...p, events: [] })).catch(() => {});
     // Espera a que lleguen los ajustes reales antes de saludar; si ya estaba fuera, se asoma.
     setTimeout(() => {
       dispatch({ kind: 'start' });
       invoke<boolean>('get_presence').then((away) => away && dispatch({ kind: 'away' })).catch(() => {});
     }, 600);
+    // Mientras se ve sin hacer nada, de vez en cuando bosteza, se rasca u olfatea.
+    let idleTimer: ReturnType<typeof setTimeout>;
+    const scheduleIdle = () => {
+      idleTimer = setTimeout(() => {
+        if (visible && pose !== 'sleep') {
+          dispatch({ kind: 'idle', which: IDLE_ANIMS[Math.floor(Math.random() * IDLE_ANIMS.length)] });
+        }
+        scheduleIdle();
+      }, 20_000 + Math.random() * 25_000);
+    };
+    scheduleIdle();
     return () => {
       clearInterval(timer);
+      clearTimeout(idleTimer);
+      unMedia();
       unlisten.forEach((u) => u.then((f) => f()));
     };
   });
 
-  // Qué se ve: la reacción manda; si no hay, el fondo.
-  let pose = $derived(st.reaction ?? st.background);
+  // Qué se ve: la reacción manda; luego lo que Nala está haciendo; si no, el fondo.
+  let pose = $derived(st.reaction ?? st.activity ?? st.background);
   // Con el notch oculto la mascota solo aparece para reaccionar.
   let visible = $derived($settings.mascot.enabled && !fullscreen && mascotVisible(st, $settings.hideWhenIdle));
   let out = $derived(!visible ? 'hidden' : pose === 'peek' || pose === 'sleep' ? 'peek' : 'full');
-  $effect(() => mascotReacting.set(visible && st.reaction !== null));
-  let eyes = $derived(
-    pose === 'sleep' ? 'closed'
-    : pose === 'charge' || pose === 'full' || pose === 'greet' || pose === 'wave' ? 'happy'
-    : pose === 'discharge' ? 'wide'
-    : 'open',
-  );
-  let mouth = $derived(pose === 'discharge' ? 'o' : pose === 'full' || pose === 'greet' ? 'grin' : 'smile');
+  $effect(() => mascotReacting.set(visible && (st.reaction !== null || st.activity !== null)));
+
   let bubble = $derived(
     pose === 'greet' ? t('mascotGreet', { name: $settings.userName || 'amigo' })
     : pose === 'wave' ? t('mascotWave')
@@ -72,7 +96,6 @@
     : pose === 'full' ? t('mascotFull')
     : '',
   );
-  let waving = $derived(pose === 'greet' || pose === 'wave');
 
   $effect(() => {
     // Tras mover la mascota, recalcula el área clicable cuando termine la animación.
@@ -86,56 +109,16 @@
   {#if charging && $settings.mascot.enabled && !fullscreen}
     <svg class="mini-bolt" viewBox="0 0 10 14" aria-hidden="true"><path d="M6 0 0 8h4l-1 6 7-9H6z" fill="#FFD84A" /></svg>
   {/if}
-  <div class="mascot {out} mood-{st.mood}" class:bounce={pose === 'charge'} use:hitArea={visible}>
-    <svg viewBox="0 0 {SIZE} {SIZE}" width={SIZE * scale} height={SIZE * scale} aria-label="Nala">
-      <!-- orejitas -->
-      <circle cx="15" cy="15" r="8" fill="#FFE8C7" stroke="#E7C49A" stroke-width="1.5" />
-      <circle cx="49" cy="15" r="8" fill="#FFE8C7" stroke="#E7C49A" stroke-width="1.5" />
-      <circle cx="15" cy="15" r="4" fill="#FFC2CB" />
-      <circle cx="49" cy="15" r="4" fill="#FFC2CB" />
-      <!-- cara -->
-      <circle cx="32" cy="35" r="25" fill="#FFE8C7" stroke="#E7C49A" stroke-width="1.5" class="face" />
-      <!-- mejillas -->
-      <ellipse cx="17" cy="42" rx="5" ry="3.2" fill="#FF9EAA" opacity="0.75" />
-      <ellipse cx="47" cy="42" rx="5" ry="3.2" fill="#FF9EAA" opacity="0.75" />
-      <!-- ojos -->
-      <g class="eyes" class:look={pose === 'peek'}>
-        {#if eyes === 'closed'}
-          <path d="M19 34 q4 3 8 0 M37 34 q4 3 8 0" stroke="#2B2140" stroke-width="2.2" fill="none" stroke-linecap="round" />
-        {:else if eyes === 'happy'}
-          <path d="M19 35 q4 -5 8 0 M37 35 q4 -5 8 0" stroke="#2B2140" stroke-width="2.4" fill="none" stroke-linecap="round" />
-        {:else}
-          <g class="blink">
-            <ellipse cx="23" cy="34" rx={eyes === 'wide' ? 5 : 4.2} ry={eyes === 'wide' ? 6 : 5.2} fill="#2B2140" />
-            <ellipse cx="41" cy="34" rx={eyes === 'wide' ? 5 : 4.2} ry={eyes === 'wide' ? 6 : 5.2} fill="#2B2140" />
-            <circle cx="24.6" cy="32" r="1.6" fill="#fff" />
-            <circle cx="42.6" cy="32" r="1.6" fill="#fff" />
-          </g>
-          {#if st.mood !== 'ok'}
-            <!-- párpados cansados -->
-            <rect x="17" y="27" width="12" height="6" rx="2" fill="#FFE8C7" />
-            <rect x="35" y="27" width="12" height="6" rx="2" fill="#FFE8C7" />
-          {/if}
-        {/if}
-      </g>
-      <!-- boca -->
-      {#if mouth === 'o'}
-        <ellipse cx="32" cy="46" rx="3" ry="3.6" fill="#8A3B4A" />
-      {:else if mouth === 'grin'}
-        <path d="M26 44 q6 7 12 0 z" fill="#8A3B4A" />
-      {:else}
-        <path d="M28 45 q4 3.5 8 0" stroke="#8A3B4A" stroke-width="2" fill="none" stroke-linecap="round" />
-      {/if}
-      {#if st.mood === 'alert'}
-        <path d="M53 22 q3 5 0 7 q-3 -2 0 -7z" fill="#7CC8FF" />
-      {/if}
-      {#if waving}
-        <g class="hand"><circle cx="57" cy="46" r="5.5" fill="#FFE8C7" stroke="#E7C49A" stroke-width="1.5" /></g>
-      {/if}
-      {#if pose === 'charge'}
-        <path class="bolt" d="M6 22 1 32h5l-2 8 8-11H7z" fill="#FFD84A" stroke="#E0A800" stroke-width="0.8" />
-      {/if}
-    </svg>
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
+  <div
+    class="mascot {out} mood-{st.mood}"
+    role="button"
+    tabindex="-1"
+    aria-label="Acariciar a Nala"
+    use:hitArea={visible}
+    onclick={() => dispatch({ kind: 'pet' })}
+  >
+    <Pup {pose} mood={st.mood} size={SIZE * scale} />
     {#if pose === 'sleep'}
       <span class="zzz">z<span>z</span><span>z</span></span>
     {/if}
@@ -166,18 +149,15 @@
     display: flex;
     align-items: flex-start;
     pointer-events: auto;
+    cursor: pointer;
+    outline: none;
     transition: transform calc(0.6s / var(--speed)) cubic-bezier(0.3, 1.4, 0.5, 1), opacity calc(0.3s / var(--speed));
     filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.25));
   }
   .mascot.hidden { transform: translateY(-110%); opacity: 0; pointer-events: none; }
-  .mascot.peek { transform: translateY(-26%); }
+  .mascot.peek { transform: translateY(-30%); }
   .mascot.full { transform: translateY(0); }
-  .mascot.bounce svg { animation: bounce calc(0.5s / var(--speed)) ease-in-out 4; }
-  .mascot.mood-alert .face { stroke: #FF8A7A; }
-  .blink { transform-origin: 32px 34px; animation: blink calc(4.2s / var(--speed)) infinite; }
-  .look { animation: look calc(6s / var(--speed)) ease-in-out infinite; }
-  .hand { transform-origin: 52px 50px; animation: wave calc(0.45s / var(--speed)) ease-in-out 6 alternate; }
-  .bolt { animation: pulse calc(0.6s / var(--speed)) ease-in-out infinite; }
+
   .zzz { position: absolute; left: 100%; top: 40%; color: #fff; font-weight: 700; font-size: calc(12px * var(--s)); opacity: 0.85; }
   .zzz span { display: inline-block; animation: float calc(2s / var(--speed)) ease-in-out infinite; }
   .zzz span:nth-child(2) { animation-delay: 0.6s; }
@@ -195,11 +175,8 @@
     white-space: nowrap;
     animation: pop calc(0.35s / var(--speed)) cubic-bezier(0.3, 1.6, 0.5, 1) both;
   }
-  @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-  @keyframes look { 0%, 30%, 100% { transform: translateX(0); } 40%, 55% { transform: translateX(-2.5px); } 65%, 80% { transform: translateX(2.5px); } }
-  @keyframes wave { from { transform: rotate(-25deg); } to { transform: rotate(25deg); } }
-  @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
-  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
   @keyframes float { 0% { transform: translateY(0); opacity: 0; } 50% { opacity: 1; } 100% { transform: translateY(-8px); opacity: 0; } }
   @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 </style>

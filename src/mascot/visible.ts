@@ -6,6 +6,6 @@ import type { MascotState } from './machine';
 export const mascotReacting = writable(false);
 
 export function mascotVisible(s: MascotState, hideWhenIdle: boolean): boolean {
-  if (s.reaction !== null) return true;
+  if (s.reaction !== null || s.activity !== null) return true;
   return !hideWhenIdle && s.background !== 'hidden';
 }

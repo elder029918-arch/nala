@@ -23,6 +23,8 @@ export interface MascotSettings {
   waveOnReturn: boolean;
   sleepWhenLongAway: boolean;
   batteryReactions: boolean;
+  /** Reacciona a la voz, el chat, los archivos soltados y la música. */
+  nalaReactions: boolean;
 }
 
 export interface PageEntry {
@@ -176,6 +178,7 @@ export const defaultMascotSettings: MascotSettings = {
   waveOnReturn: true,
   sleepWhenLongAway: true,
   batteryReactions: true,
+  nalaReactions: true,
 };
 
 export const defaultMusicSettings: MusicSettings = {

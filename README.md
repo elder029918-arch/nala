@@ -57,6 +57,8 @@ npm run release        # tests + build + release/NalaSetup.exe
   pidas o pregunta en el chat; y **control desde el móvil** (Ajustes → Móvil, con código QR).
 - **Fase 9.1:** el móvil como mouse y teclado, micrófono en la página del móvil (ahora HTTPS), y
   Nala abre carpetas, Configuración, webs y archivos, busca en la web y controla el equipo.
+- **Fase 9.2:** Nala entiende el español costeño y se entrena con tu voz (Ajustes → Voz), y la
+  mascota es ahora un perrito golden que reacciona a todo lo que hace Nala.
 
 ## Hablar con Nala (voz)
 
@@ -70,6 +72,13 @@ npm run release        # tests + build + release/NalaSetup.exe
   Voz permite usar `Ctrl + Mayús + Espacio` o `Ctrl + Alt + V`.
 - Windows debe permitir el micrófono a las apps de escritorio (Configuración → Privacidad →
   Micrófono).
+- **Acento costeño:** Nala entiende «ábreme el wasap», «bájale», «súbele», «pásala», «quítala»,
+  «dale play», formas de usted («abra», «ponga») y muletillas («ey», «eche», «porfa», «pues»).
+  Whisper recibe pistas de acento colombiano, tus palabras y tus apps. Sin internet se prefiere el
+  reconocimiento en español latino (Colombia, EE. UU. o México) antes que el de España.
+- **Entrenar a Nala** (Ajustes → Voz): lee frases en voz alta; Nala enseña lo que oyó y, si se
+  equivocó, guardas la corrección («cuando oigas X, entiende Y»). Solo se guardan las correcciones
+  que confirmas y las de «Mis palabras»; el audio nunca se guarda. Necesita la clave de Groq.
 
 ## Control desde el móvil
 

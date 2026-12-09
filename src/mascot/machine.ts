@@ -2,7 +2,13 @@
 import type { MascotSettings } from '../lib/settings';
 
 export type Background = 'hidden' | 'peek' | 'sleep';
-export type Reaction = 'greet' | 'wave' | 'charge' | 'discharge' | 'full';
+export type IdleAnim = 'yawn' | 'scratch' | 'sniff';
+export type Reaction =
+  | 'greet' | 'wave' | 'charge' | 'discharge' | 'full'
+  | 'success' | 'fail' | 'catch' | 'chat' | 'pet' | 'dance' | IdleAnim;
+/** Algo que dura mientras Nala lo hace (sin tiempo propio). */
+export type Activity = 'listening' | 'thinking';
+export type VoiceStateName = 'idle' | 'listening' | 'thinking' | 'done' | 'error';
 export type Mood = 'ok' | 'tired' | 'alert';
 export type BatteryEventName = 'Plugged' | 'Unplugged' | 'Full' | 'Low' | 'Critical';
 
@@ -13,6 +19,7 @@ export interface MascotState {
   queue: Reaction[];
   mood: Mood;
   awaySince: number | null;
+  activity: Activity | null;
 }
 
 export type MascotEvent =
@@ -20,14 +27,28 @@ export type MascotEvent =
   | { kind: 'away' }
   | { kind: 'returned' }
   | { kind: 'battery'; events: BatteryEventName[]; percent: number | null; ac: boolean | null }
+  | { kind: 'voice'; state: VoiceStateName }
+  | { kind: 'drop' }
+  | { kind: 'chat' }
+  | { kind: 'pet' }
+  | { kind: 'music'; playing: boolean }
+  | { kind: 'idle'; which: IdleAnim }
   | { kind: 'tick' };
 
-export const DURATION: Record<Reaction, number> = { greet: 4000, wave: 3000, charge: 3500, discharge: 3000, full: 3000 };
-export const PRIORITY: Record<Reaction, number> = { greet: 5, wave: 4, charge: 3, discharge: 3, full: 2 };
+export const DURATION: Record<Reaction, number> = {
+  greet: 4000, wave: 3000, charge: 3500, discharge: 3000, full: 3000,
+  success: 2600, fail: 2600, catch: 2600, chat: 2400, pet: 2200, dance: 4000,
+  yawn: 2400, scratch: 2600, sniff: 2600,
+};
+export const PRIORITY: Record<Reaction, number> = {
+  greet: 5, wave: 4, charge: 3, discharge: 3, full: 2,
+  success: 4, fail: 4, catch: 3, chat: 2, pet: 3, dance: 1,
+  yawn: 0, scratch: 0, sniff: 0,
+};
 export const SLEEP_AFTER_MS = 10 * 60_000;
 
 export function initial(): MascotState {
-  return { background: 'hidden', reaction: null, reactionUntil: 0, queue: [], mood: 'ok', awaySince: null };
+  return { background: 'hidden', reaction: null, reactionUntil: 0, queue: [], mood: 'ok', awaySince: null, activity: null };
 }
 
 /** Muestra una reacción: reemplaza a la actual si tiene más prioridad; si no, la encola sin duplicar. */
@@ -70,6 +91,31 @@ export function step(s: MascotState, ev: MascotEvent, now: number, cfg: MascotSe
       }
       return next;
     }
+
+    case 'voice': {
+      if (!cfg.nalaReactions) return s;
+      if (ev.state === 'listening' || ev.state === 'thinking') return { ...s, activity: ev.state };
+      const calm: MascotState = { ...s, activity: null };
+      if (ev.state === 'done') return react(calm, 'success', now);
+      if (ev.state === 'error') return react(calm, 'fail', now);
+      return calm;
+    }
+
+    case 'drop':
+      return cfg.nalaReactions ? react(s, 'catch', now) : s;
+
+    case 'chat':
+      return cfg.nalaReactions ? react(s, 'chat', now) : s;
+
+    case 'pet':
+      return react(s, 'pet', now);
+
+    case 'music':
+      return cfg.nalaReactions && ev.playing ? react(s, 'dance', now) : s;
+
+    case 'idle':
+      // Solo para rellenar: nunca interrumpe ni se encola.
+      return s.reaction === null && s.activity === null ? react(s, ev.which, now) : s;
 
     case 'tick': {
       let next = s;

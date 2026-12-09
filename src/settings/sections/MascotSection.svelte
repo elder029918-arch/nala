@@ -4,7 +4,7 @@
 </script>
 
 <h2>Mascota</h2>
-<Row label="Mascota activada" hint="Una carita que vive en el notch">
+<Row label="Mascota activada" hint="Un perrito golden que vive en el notch">
   <input type="checkbox" bind:checked={form.s.mascot.enabled} onchange={save} />
 </Row>
 <fieldset disabled={!form.s.mascot.enabled}>
@@ -25,6 +25,9 @@
   </Row>
   <Row label="Reaccionar a la batería" hint="Al enchufar, desenchufar y con la batería llena">
     <input type="checkbox" bind:checked={form.s.mascot.batteryReactions} onchange={save} />
+  </Row>
+  <Row label="Reaccionar a lo que hace Nala" hint="Te escucha, celebra, se pone triste si algo falla, atrapa archivos y baila con la música">
+    <input type="checkbox" bind:checked={form.s.mascot.nalaReactions} onchange={save} />
   </Row>
 </fieldset>
 

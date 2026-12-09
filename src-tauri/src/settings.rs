@@ -67,6 +67,8 @@ pub struct MascotSettings {
     pub wave_on_return: bool,
     pub sleep_when_long_away: bool,
     pub battery_reactions: bool,
+    /// Reacciona a la voz, el chat, los archivos soltados y la música.
+    pub nala_reactions: bool,
 }
 
 impl Default for MascotSettings {
@@ -79,6 +81,7 @@ impl Default for MascotSettings {
             wave_on_return: true,
             sleep_when_long_away: true,
             battery_reactions: true,
+            nala_reactions: true,
         }
     }
 }

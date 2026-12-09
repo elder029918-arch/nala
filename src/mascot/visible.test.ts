@@ -13,3 +13,8 @@ describe('mascota con el notch oculto', () => {
     expect(mascotVisible({ ...idle, reaction: 'full' }, true)).toBe(true);
   });
 });
+
+test('se ve mientras escucha o piensa', () => {
+  const s = { ...initial(), activity: 'listening' as const };
+  expect(mascotVisible(s, true)).toBe(true);
+});
