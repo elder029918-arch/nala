@@ -6,7 +6,7 @@ export const CHANGELOG: Record<string, string[]> = {
   '0.4.0': ['Estantería: arrastra archivos al notch', 'Historial del portapapeles', 'OCR con Ctrl + Alt + T'],
   '0.5.0': ['Pregúntale a Nala con Ctrl + Alt + Space', 'Matemática y divisas en el chat', 'Traducción con Tab'],
   '0.6.0': ['Clima de tu ciudad', 'Horas de oración calculadas en tu PC', 'Página de widgets: reloj mundial, luna, cuenta atrás y más'],
-  '0.9.10': ['Elige tu mascota en Ajustes → Mascota: perrita, gato, lorito o perrito robot', 'La mascota vive solo dentro del notch', 'Botón «Desvincular este móvil» en la app de Android'],
+  '0.9.10': ['Elige tu mascota en Ajustes → Mascota: perrita, gato, lorito o perrito robot', 'La mascota vive solo dentro del notch: habla contigo, baila con la música, se alegra y se enoja', 'Botón «Desvincular este móvil» en la app de Android'],
   '0.9.9': ['Usa la app de Android fuera de casa con Tailscale (Ajustes → Móvil te dice cómo)'],
   '0.9.8': ['«Oye Nala» vuelve a escuchar enseguida si el micrófono falla un momento', 'Nala tiene permiso de micrófono propio en Windows', 'Ya no corta las frases cuando hablas bajito'],
   '0.9.7': ['La app de Android ya abre en todos los móviles y muestra las confirmaciones'],

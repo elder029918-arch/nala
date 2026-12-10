@@ -1,10 +1,13 @@
 <script lang="ts">
   // Lorito verde en su rama dentro del notch: despierto (parpadea, mueve la cabeza) o dormido.
   import type { NotchPup } from './notchPup';
-  let { state, height = 20 }: { state: NotchPup; height?: number } = $props();
+  import type { PetMood } from './petMood';
+  let { state, height = 20, mood = 'idle' }: { state: NotchPup; height?: number; mood?: PetMood } = $props();
+  // Si está hablando, bailando, enojada o feliz, está despierta.
+  let st = $derived<NotchPup>(mood !== 'idle' ? 'awake' : state);
 </script>
 
-<svg class="nap {state}" viewBox="0 0 48 24" height={height} width={height * 2} aria-label={state === 'asleep' ? 'El lorito está dormido' : 'El lorito está despierto'}>
+<svg class="nap {st} {mood}" viewBox="0 0 48 24" height={height} width={height * 2} aria-label={st === 'asleep' ? 'El lorito está dormido' : 'El lorito está despierto'}>
   <!-- rama -->
   <path d="M6 20.6 q18 -1.6 36 0.4" stroke="#8B5A2B" stroke-width="2.2" fill="none" stroke-linecap="round" />
   <path d="M35 20.4 q3 -2.4 5.4 -2.2" stroke="#8B5A2B" stroke-width="1.2" fill="none" stroke-linecap="round" />
@@ -23,8 +26,10 @@
       <ellipse cx="24" cy="8" rx="3.8" ry="2.8" fill="#F2D24A" />
       <path d="M22.6 7.6 q1.4 -0.6 2.8 0 q0 2.6 -1.4 3.2 q-1.4 -0.6 -1.4 -3.2z" fill="#F08A2E" />
       <path d="M23.2 9.4 q0.8 0.6 1.6 0" stroke="#B85A16" stroke-width="0.4" fill="none" />
-      {#if state === 'asleep'}
+      {#if st === 'asleep'}
         <path d="M20.6 6 q1.2 1 2.4 0 M25 6 q1.2 1 2.4 0" stroke="#1B2A14" stroke-width="0.9" fill="none" stroke-linecap="round" />
+      {:else if mood === 'happy'}
+        <path d="M20.2 6.5 q1.6 -2.2 3.2 0 M24.6 6.5 q1.6 -2.2 3.2 0" stroke="#1B2A14" stroke-width="1.1" fill="none" stroke-linecap="round" />
       {:else}
         <g class="eyes">
           <circle cx="21.8" cy="5.9" r="1.35" fill="#fff" />
@@ -32,10 +37,15 @@
           <circle cx="22" cy="6" r="0.75" fill="#1B2A14" />
           <circle cx="26" cy="6" r="0.75" fill="#1B2A14" />
         </g>
+        {#if mood === 'angry'}
+          <path d="M19.8 2.7 L23.4 4.1 M28.2 2.7 L24.6 4.1" stroke="#1B2A14" stroke-width="1.1" stroke-linecap="round" />
+        {/if}
       {/if}
+      {#if mood === 'talk'}<ellipse class="mouth" cx="24" cy="11.2" rx="1.3" ry="1" fill="#5A1F22" />{/if}
+      {#if mood === 'happy'}<path d="M22.4 10.8 q1.6 1.8 3.2 0" stroke="#1B2A14" stroke-width="0.8" fill="#5A1F22" stroke-linecap="round" />{/if}
     </g>
   </g>
-  {#if state === 'asleep'}
+  {#if st === 'asleep'}
     <g class="zzz" fill="#fff">
       <text x="30" y="6" font-size="5" font-weight="700">z</text>
       <text x="34" y="3.5" font-size="3.6" font-weight="700">z</text>
@@ -55,5 +65,7 @@
   @keyframes tilt { 0%, 40%, 100% { transform: rotate(0deg); } 55%, 70% { transform: rotate(-12deg); } }
   @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
   @keyframes float { 0% { transform: translateY(2px); opacity: 0; } 40% { opacity: 0.9; } 100% { transform: translateY(-3px); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .eyes, .head, .breath, .zzz text { animation: none !important; } .zzz text { opacity: 0.8; } }
+  .talk .mouth { transform-box: fill-box; transform-origin: center; animation: talk 0.26s ease-in-out infinite alternate; }
+  @keyframes talk { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .eyes, .head, .breath, .zzz text, .mouth { animation: none !important; } .zzz text { opacity: 0.8; } }
 </style>

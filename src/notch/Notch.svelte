@@ -39,6 +39,8 @@
   import { PAGE_ACCENT, PAGE_META } from '../pages/meta';
   import NotchPet from '../mascot/NotchPet.svelte';
   import { notchPup } from '../mascot/notchPup';
+  import { petMood, flashFor, type Flash, type PetEvent } from '../mascot/petMood';
+  import type { VoiceStateName } from '../mascot/machine';
   import { away, initPresence } from '../lib/presence';
 
   // Medidas base (escala 1.0) de la píldora.
@@ -92,6 +94,34 @@
   initPresence();
   let nap = $derived(notchPup({ enabled: $settings.mascot.enabled, inNotch: $settings.mascot.inNotch, away: $away, mode }));
   let talking = $derived($voice.state !== 'idle');
+
+  // Ánimo de la mascota: habla con la voz, baila con la música, se enoja si algo falla y se
+  // alegra cuando algo sale bien. Los sucesos duran unos segundos (petNow los hace caducar).
+  let petFlash = $state<Flash>(null);
+  let petNow = $state(Date.now());
+  function petEvent(ev: PetEvent) {
+    const t = Date.now();
+    petFlash = flashFor(ev, t);
+    petNow = t;
+    if (petFlash) setTimeout(() => (petNow = Date.now()), petFlash.until - t + 50);
+  }
+  let lastVoice = 'idle';
+  $effect(() => {
+    const st = $voice.state;
+    if (st !== lastVoice) {
+      if (st === 'done') petEvent('done');
+      else if (st === 'error') petEvent('error');
+      lastVoice = st;
+    }
+  });
+  $effect(() => {
+    if ($power.events.includes('Plugged')) untrack(() => petEvent('plugged'));
+  });
+  let mood = $derived(
+    petMood({ voice: $voice.state as VoiceStateName, musicPlaying: !!$media?.playing, flash: petFlash, now: petNow }),
+  );
+  // Si se alegra o se enoja con el notch escondido, el notch se asoma para que se vea.
+  $effect(() => mascotReacting.set(!!nap && (mood === 'happy' || mood === 'angry')));
   let hidden = $derived(
     notchHidden({ hideWhenIdle: $settings.hideWhenIdle, open, mode, toast: !!toast, ocr: !!$ocr, mascotReacting: $mascotReacting, voice: talking }),
   );
@@ -137,6 +167,11 @@
       listen<string[]>('nala://drop', (e) => {
         dragging = false;
         dropPaths(e.payload);
+        petEvent('drop');
+      }),
+      listen<{ error?: unknown; done?: boolean }>('nala://ai', (e) => {
+        if (e.payload.error) petEvent('error');
+        else if (e.payload.done) petEvent('reply');
       }),
       listen('nala://drop-leave', () => {
         dragging = false;
@@ -255,6 +290,7 @@
     {:else}
       <div class="compact" style:font-size="{12 * scale}px">
         {#if talking}
+          {#if nap}<NotchPet kind={$settings.mascot.kind} state={nap} height={20 * scale} {mood} />{/if}
           <VoicePill view={$voice} />
         {:else if toast}
           <ToastPill {toast} />
@@ -265,7 +301,7 @@
             {#if $media.art}<img class="mini-art" src={$media.art} alt="" style:width="{20 * scale}px" style:height="{20 * scale}px" />{/if}
             <span class="eq" class:paused={!$media.playing}><i></i><i></i><i></i></span>
           {/if}
-          {#if nap}<NotchPet kind={$settings.mascot.kind} state={nap} height={20 * scale} />{/if}
+          {#if nap}<NotchPet kind={$settings.mascot.kind} state={nap} height={20 * scale} {mood} />{/if}
           {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
           {#if $ring && mode !== 'minimal'}
             <StatusRing value={$ring.value} charging={$ring.charging} fixed={$ring.color} size={14 * scale} />
