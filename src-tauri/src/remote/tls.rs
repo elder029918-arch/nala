@@ -28,6 +28,17 @@ pub fn load_or_create(dir: &Path) -> Option<(Vec<u8>, Vec<u8>)> {
     Some((cert, key))
 }
 
+/// Huella SHA-256 (hex) de un certificado: la app del móvil confía solo en ese.
+pub fn fingerprint_of(cert: &[u8]) -> String {
+    use sha2::Digest;
+    sha2::Sha256::digest(cert).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Huella del certificado guardado, si ya existe.
+pub fn fingerprint(dir: &Path) -> Option<String> {
+    std::fs::read(dir.join(CERT)).ok().map(|c| fingerprint_of(&c))
+}
+
 pub fn server_config(cert: Vec<u8>, key: Vec<u8>) -> Option<Arc<rustls::ServerConfig>> {
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     let cfg = rustls::ServerConfig::builder_with_provider(provider)
@@ -80,6 +91,18 @@ mod tests {
         assert!(server_config(first.0, first.1).is_some());
         // La clave no queda en claro en el disco.
         assert_ne!(std::fs::read(dir.join(KEY)).unwrap(), again.1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn fingerprint_is_sha256_of_the_saved_certificate() {
+        // SHA-256 de "abc", conocido.
+        assert_eq!(fingerprint_of(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        let dir = std::env::temp_dir().join(format!("nala-fp-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(fingerprint(&dir), None);
+        let (cert, _) = load_or_create(&dir).unwrap();
+        assert_eq!(fingerprint(&dir), Some(fingerprint_of(&cert)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

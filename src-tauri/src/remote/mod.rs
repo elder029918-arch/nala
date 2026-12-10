@@ -395,6 +395,14 @@ pub struct RemoteInfo {
     pub qr_svg: String,
 }
 
+/// Dirección del QR. `fp` (huella del certificado) la usa la app de Android; la página la ignora.
+fn pairing_url(ip: IpAddr, token: &str, fp: Option<&str>) -> String {
+    match fp {
+        Some(fp) => format!("https://{ip}:{PORT}/?t={token}&fp={fp}"),
+        None => format!("https://{ip}:{PORT}/?t={token}"),
+    }
+}
+
 fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
     use tauri::Manager;
     let s = app.state::<crate::settings::SettingsState>().0.lock().unwrap().remote.clone();
@@ -405,7 +413,7 @@ fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
         return Err(format!("No pude abrir el puerto {PORT}; ¿otro programa lo usa?"));
     }
     let ip = local_ip().ok_or("No encuentro tu red local (¿Wi-Fi conectado?)")?;
-    let url = format!("https://{ip}:{PORT}/?t={}", s.token);
+    let url = pairing_url(ip, &s.token, tls::fingerprint(&crate::settings::data_dir()).as_deref());
     let qr = qrcode::QrCode::new(url.as_bytes()).map_err(|e| e.to_string())?;
     let qr_svg = qr
         .render::<qrcode::render::svg::Color>()
@@ -462,6 +470,13 @@ pub fn phone_apps(names: &[String], n: usize) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pairing_url_carries_token_and_certificate_fingerprint() {
+        let ip: IpAddr = "192.168.1.20".parse().unwrap();
+        assert_eq!(pairing_url(ip, "tok", Some("ab12")), format!("https://192.168.1.20:{PORT}/?t=tok&fp=ab12"));
+        assert_eq!(pairing_url(ip, "tok", None), format!("https://192.168.1.20:{PORT}/?t=tok"));
+    }
 
     #[derive(Default)]
     struct Fake {

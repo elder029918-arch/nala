@@ -55,8 +55,8 @@
       <!-- SVG generado en Rust a partir de la dirección local; no viene de fuera. -->
       <div class="code">{@html info.qrSvg}</div>
       <div class="how">
-        <p>Escanéalo con la cámara del móvil (conectado a la misma Wi-Fi).</p>
-        <p class="url">{info.url}</p>
+        <p>Escanéalo con la cámara del móvil o con la app de Nala para Android (en la misma Wi-Fi).</p>
+        <p class="url">{info.url.replace(/&fp=[0-9a-f]+$/, '')}</p>
         <button onclick={newToken}>Generar enlace nuevo</button>
         <p class="small">El enlace nuevo deja sin acceso a los móviles que usaban el anterior.</p>
       </div>

@@ -1,7 +1,7 @@
 {
   "name": "nala",
   "private": true,
-  "version": "0.9.5",
+  "version": "0.9.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "test": "vitest run",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "tauri": "tauri",
+    "android": "powershell -ExecutionPolicy Bypass -File scripts/android.ps1",
     "release": "powershell -ExecutionPolicy Bypass -File scripts/release.ps1",
     "notify-setup": "powershell -ExecutionPolicy Bypass -File scripts/notify-setup.ps1"
   },
