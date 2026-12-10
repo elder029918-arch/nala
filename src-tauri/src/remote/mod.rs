@@ -74,7 +74,7 @@ pub fn serve(listener: TcpListener, tls: Option<Arc<rustls::ServerConfig>>, ctx:
     while !stop.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, peer)) => {
-                if !auth::is_private(peer.ip()) || ctx.conns.load(Ordering::Relaxed) >= MAX_CONNS {
+                if !auth::allowed_peer(peer.ip()) || ctx.conns.load(Ordering::Relaxed) >= MAX_CONNS {
                     continue;
                 }
                 ctx.conns.fetch_add(1, Ordering::Relaxed);
@@ -393,14 +393,30 @@ fn local_ip() -> Option<IpAddr> {
 pub struct RemoteInfo {
     pub url: String,
     pub qr_svg: String,
+    /// IP de Tailscale de este PC (para usar el móvil fuera de casa), si está conectado.
+    pub remote_ip: Option<String>,
 }
 
-/// Dirección del QR. `fp` (huella del certificado) la usa la app de Android; la página la ignora.
-fn pairing_url(ip: IpAddr, token: &str, fp: Option<&str>) -> String {
-    match fp {
-        Some(fp) => format!("https://{ip}:{PORT}/?t={token}&fp={fp}"),
-        None => format!("https://{ip}:{PORT}/?t={token}"),
+/// Dirección del QR. `fp` (huella del certificado) y `alt` (IP de Tailscale, para fuera de casa)
+/// los usa la app de Android; la página los ignora.
+fn pairing_url(ip: IpAddr, token: &str, fp: Option<&str>, alt: Option<IpAddr>) -> String {
+    let mut url = format!("https://{ip}:{PORT}/?t={token}");
+    if let Some(fp) = fp {
+        url.push_str(&format!("&fp={fp}"));
     }
+    if let Some(alt) = alt {
+        url.push_str(&format!("&alt={alt}"));
+    }
+    url
+}
+
+/// IP de este PC en Tailscale, si está conectado. 100.100.100.100 es la dirección interna de
+/// Tailscale: el sistema solo la enruta por su túnel, así que la IP de salida es la nuestra.
+fn tailscale_ip() -> Option<IpAddr> {
+    let sock = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    sock.connect("100.100.100.100:53").ok()?;
+    let ip = sock.local_addr().ok()?.ip();
+    auth::is_tailscale(ip).then_some(ip)
 }
 
 fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
@@ -413,7 +429,8 @@ fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
         return Err(format!("No pude abrir el puerto {PORT}; ¿otro programa lo usa?"));
     }
     let ip = local_ip().ok_or("No encuentro tu red local (¿Wi-Fi conectado?)")?;
-    let url = pairing_url(ip, &s.token, tls::fingerprint(&crate::settings::data_dir()).as_deref());
+    let remote = tailscale_ip();
+    let url = pairing_url(ip, &s.token, tls::fingerprint(&crate::settings::data_dir()).as_deref(), remote);
     let qr = qrcode::QrCode::new(url.as_bytes()).map_err(|e| e.to_string())?;
     let qr_svg = qr
         .render::<qrcode::render::svg::Color>()
@@ -421,7 +438,7 @@ fn info(app: &tauri::AppHandle) -> Result<RemoteInfo, String> {
         .dark_color(qrcode::render::svg::Color("#000000"))
         .light_color(qrcode::render::svg::Color("#ffffff"))
         .build();
-    Ok(RemoteInfo { url, qr_svg })
+    Ok(RemoteInfo { url, qr_svg, remote_ip: remote.map(|ip| ip.to_string()) })
 }
 
 #[tauri::command]
@@ -474,8 +491,14 @@ mod tests {
     #[test]
     fn pairing_url_carries_token_and_certificate_fingerprint() {
         let ip: IpAddr = "192.168.1.20".parse().unwrap();
-        assert_eq!(pairing_url(ip, "tok", Some("ab12")), format!("https://192.168.1.20:{PORT}/?t=tok&fp=ab12"));
-        assert_eq!(pairing_url(ip, "tok", None), format!("https://192.168.1.20:{PORT}/?t=tok"));
+        assert_eq!(pairing_url(ip, "tok", Some("ab12"), None), format!("https://192.168.1.20:{PORT}/?t=tok&fp=ab12"));
+        assert_eq!(pairing_url(ip, "tok", None, None), format!("https://192.168.1.20:{PORT}/?t=tok"));
+        // Con Tailscale, la app también sabe cómo llegar desde fuera de casa.
+        let ts: IpAddr = "100.101.102.103".parse().unwrap();
+        assert_eq!(
+            pairing_url(ip, "tok", Some("ab12"), Some(ts)),
+            format!("https://192.168.1.20:{PORT}/?t=tok&fp=ab12&alt=100.101.102.103")
+        );
     }
 
     #[derive(Default)]

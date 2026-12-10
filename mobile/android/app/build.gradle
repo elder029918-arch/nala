@@ -22,8 +22,8 @@ android {
         minSdk 29
         // 34: la app dibuja sus propias barras de sistema sin el modo borde a borde obligatorio.
         targetSdk 34
-        versionCode 3
-        versionName '1.2'
+        versionCode 4
+        versionName '1.3'
     }
 
     buildTypes {

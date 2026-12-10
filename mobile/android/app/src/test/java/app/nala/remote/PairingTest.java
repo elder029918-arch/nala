@@ -27,6 +27,21 @@ public class PairingTest {
     }
 
     @Test
+    public void remembersTheTailscaleAddressForOutsideHome() {
+        Pairing p = Pairing.parse("https://192.168.1.20:47470/?t=abc&fp=" + FP + "&alt=100.101.102.103");
+        assertNotNull(p);
+        assertEquals("https://192.168.1.20:47470/?t=abc", p.url);
+        assertEquals("https://100.101.102.103:47470/?t=abc", p.altUrl());
+        assertTrue(p.isOurs("https://100.101.102.103:47470/api/state"));
+        assertTrue(p.isOurs("https://192.168.1.20:47470/"));
+        assertFalse(p.isOurs("https://100.101.102.104:47470/"));
+        assertFalse(p.isOurs("https://evil.example:47470/"));
+        // Sin Tailscale, no hay dirección alternativa; una «alt» rara se ignora.
+        assertNull(Pairing.parse("https://192.168.1.20:47470/?t=abc&fp=" + FP).altUrl());
+        assertNull(Pairing.parse("https://192.168.1.20:47470/?t=abc&fp=" + FP + "&alt=evil.example").altUrl());
+    }
+
+    @Test
     public void fingerprintIsSha256Hex() {
         assertEquals(FP, Pairing.sha256Hex("abc".getBytes()));
         assertTrue(Pairing.matches(FP.toUpperCase(), "abc".getBytes()));

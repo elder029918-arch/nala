@@ -15,6 +15,29 @@ pub fn is_private(ip: IpAddr) -> bool {
     }
 }
 
+/// Dirección de la red privada de Tailscale (100.64.0.0/10 o fd7a:115c:a1e0::/48): el móvil
+/// llega por un túnel cifrado entre tus dispositivos aunque esté fuera de casa.
+pub fn is_tailscale(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            o[0] == 100 && (o[1] & 0xc0) == 64
+        }
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => is_tailscale(IpAddr::V4(v4)),
+            None => {
+                let s = v6.segments();
+                s[0] == 0xfd7a && s[1] == 0x115c && s[2] == 0xa1e0
+            }
+        },
+    }
+}
+
+/// Quién puede abrir una conexión: la red de casa o tus dispositivos de Tailscale.
+pub fn allowed_peer(ip: IpAddr) -> bool {
+    is_private(ip) || is_tailscale(ip)
+}
+
 /// Token correcto (comparación en tiempo constante); un token vacío nunca autoriza.
 pub fn authorized(token_param: Option<&str>, token: &str) -> bool {
     let Some(given) = token_param else { return false };
@@ -85,6 +108,19 @@ mod tests {
         for bad in ["172.32.0.1", "8.8.8.8", "2001:4860::8888", "::ffff:8.8.8.8"] {
             assert!(!is_private(ip(bad)), "{bad} no es privada");
         }
+    }
+
+    #[test]
+    fn tailscale_addresses_are_allowed_but_the_rest_of_internet_is_not() {
+        for ok in ["100.64.0.1", "100.101.102.103", "100.127.255.254", "fd7a:115c:a1e0::1", "::ffff:100.90.1.2"] {
+            assert!(is_tailscale(ip(ok)), "{ok} es de Tailscale");
+            assert!(allowed_peer(ip(ok)), "{ok} puede conectarse");
+        }
+        for bad in ["100.63.255.255", "100.128.0.1", "8.8.8.8", "fd7a:115c:a1e1::1"] {
+            assert!(!is_tailscale(ip(bad)), "{bad} no es de Tailscale");
+        }
+        assert!(allowed_peer(ip("192.168.1.5")));
+        assert!(!allowed_peer(ip("8.8.8.8")));
     }
 
     #[test]

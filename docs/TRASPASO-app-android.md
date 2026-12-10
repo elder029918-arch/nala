@@ -66,6 +66,8 @@ Elder quiere controlar el PC desde el móvil **también fuera de su Wi-Fi** (dat
 
 Opciones, de mejor a peor:
 
+> **HECHO en Nala 0.9.9 y app 1.3:** el PC acepta conexiones de Tailscale (`auth::allowed_peer`). El QR lleva `&alt=<IP 100.x>` si Tailscale está conectado al abrir Ajustes → Móvil, que también lo indica. La app guarda `alt` e intenta primero la IP de casa y luego la de Tailscale, con la misma huella. Falta probarlo con Tailscale instalado de verdad. MagicDNS no se usa.
+
 1. **Tailscale (recomendada).** Red privada cifrada entre el PC y el móvil, sin abrir puertos.
    - Elder instala Tailscale en el PC y en el móvil con la misma cuenta; él crea la cuenta e inicia sesión.
    - En Nala: aceptar también conexiones desde direcciones de Tailscale (100.64.0.0/10 y fd7a:115c:a1e0::/48) en `auth::is_private`, con una prueba. En Ajustes → Móvil, una opción «Usar fuera de casa (Tailscale)» que genere el QR con la IP 100.x del PC o su nombre MagicDNS.

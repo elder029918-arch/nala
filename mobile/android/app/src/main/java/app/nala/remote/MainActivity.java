@@ -8,7 +8,6 @@ import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.net.http.SslCertificate;
 import android.net.http.SslError;
 import android.os.Bundle;
@@ -48,13 +47,15 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private Pairing pairing;
     private WebView web;
+    /** Ya se probó por Tailscale tras fallar la dirección de casa. */
+    private boolean triedAlt;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("pairing", MODE_PRIVATE);
         String url = prefs.getString("url", null), fp = prefs.getString("fp", null);
-        if (url != null && fp != null) pairing = new Pairing(url, fp);
+        if (url != null && fp != null) pairing = new Pairing(url, fp, prefs.getString("alt", null));
         // Solo en la versión de depuración: emparejar con `adb shell am start -d <url del QR>`
         // (para probar sin cámara). En la versión normal otra app no puede cambiar el PC.
         boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
@@ -99,6 +100,7 @@ public class MainActivity extends Activity {
 
     @SuppressLint("SetJavaScriptEnabled")
     private void showRemote() {
+        triedAlt = false;
         destroyWeb();
         web = new WebView(this);
         web.setBackgroundColor(INK);
@@ -131,6 +133,8 @@ public class MainActivity extends Activity {
                 handler.proceed();
             } else {
                 handler.cancel();
+                // En otra Wi-Fi, la IP de casa puede ser de otro aparato: se prueba por Tailscale.
+                if (tryAlt()) return;
                 showOffline("Este no es tu PC",
                         "El certificado no coincide con el del código que escaneaste. Si reinstalaste Nala en el PC, escanea el código otra vez.");
             }
@@ -138,9 +142,10 @@ public class MainActivity extends Activity {
 
         @Override
         public void onReceivedError(WebView view, WebResourceRequest req, WebResourceError err) {
-            if (req.isForMainFrame()) {
-                showOffline("No encuentro Nala en tu PC",
-                        "Comprueba que el PC está encendido, con Nala abierta, en la misma Wi-Fi que el móvil y con el control desde el móvil activado.");
+            if (req.isForMainFrame() && !tryAlt()) {
+                showOffline("No encuentro Nala en tu PC", pairing.alt == null
+                        ? "Comprueba que el PC está encendido, con Nala abierta, en la misma Wi-Fi que el móvil y con el control desde el móvil activado. Para usarla fuera de casa, instala Tailscale en el PC y en el móvil y escanea el código otra vez."
+                        : "No responde ni en tu Wi-Fi ni por Tailscale. Comprueba que el PC está encendido con Nala abierta y que Tailscale está conectado en el PC y en el móvil.");
             }
         }
 
@@ -164,9 +169,18 @@ public class MainActivity extends Activity {
     }
 
     private boolean sameHost(String url) {
-        if (url == null) return false;
-        Uri u = Uri.parse(url);
-        return "https".equals(u.getScheme()) && (u.getHost() + ":" + u.getPort()).equals(pairing.hostPort());
+        return url != null && pairing.isOurs(url);
+    }
+
+    /** Si la dirección de casa falla, prueba una vez por Tailscale. */
+    private boolean tryAlt() {
+        String alt = pairing.altUrl();
+        if (triedAlt || alt == null || web == null) return false;
+        triedAlt = true;
+        web.post(() -> {
+            if (web != null) web.loadUrl(alt);
+        });
+        return true;
     }
 
     // ---------- Escanear ----------
@@ -205,7 +219,7 @@ public class MainActivity extends Activity {
 
     private void save(Pairing p) {
         pairing = p;
-        prefs.edit().putString("url", p.url).putString("fp", p.fingerprint).apply();
+        prefs.edit().putString("url", p.url).putString("fp", p.fingerprint).putString("alt", p.alt).apply();
     }
 
     // ---------- Ciclo de vida ----------
