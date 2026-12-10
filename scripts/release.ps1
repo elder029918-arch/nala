@@ -9,9 +9,14 @@ function Invoke-Step([string]$name, [scriptblock]$cmd) {
   if ($LASTEXITCODE -ne 0) { Write-Error "Falló: $name (código $LASTEXITCODE)"; exit $LASTEXITCODE }
 }
 
+# Un latest.json de otra versión nunca debe quedarse en la carpeta (se subiría por error).
+Remove-Item 'release/latest.json' -ErrorAction SilentlyContinue
+
 Invoke-Step 'Tests del frontend' { npm test }
-Invoke-Step 'Tests de Rust' { cargo test --manifest-path src-tauri/Cargo.toml }
+# El paquete va antes que los tests de Rust: Nala.msix es un recurso de Tauri y, en un equipo
+# limpio (GitHub Actions), sin él no compila ni siquiera para las pruebas.
 Invoke-Step 'Paquete de notificaciones' { powershell -ExecutionPolicy Bypass -File scripts/notify-package.ps1 }
+Invoke-Step 'Tests de Rust' { cargo test --manifest-path src-tauri/Cargo.toml }
 
 # Actualizaciones firmadas: hace falta la clave privada (TAURI_SIGNING_PRIVATE_KEY, su ruta o su
 # contenido, y TAURI_SIGNING_PRIVATE_KEY_PASSWORD) y la pública en src-tauri/updater.pub.
@@ -25,7 +30,7 @@ if ($signed) {
   [IO.File]::WriteAllText($cfgPath, ($cfg | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
   Invoke-Step 'Build de Tauri (firmado)' { npm run tauri build -- --config $cfgPath }
 } else {
-  Write-Warning 'Actualizaciones sin firmar: ver README (clave del updater). Se compila igual.'
+  Write-Warning 'Actualizaciones SIN FIRMAR: no se genera latest.json y este instalador no sirve para actualizar. Define TAURI_SIGNING_PRIVATE_KEY y TAURI_SIGNING_PRIVATE_KEY_PASSWORD en esta ventana (ver arreglos.md).'
   $env:NALA_UPDATER_PUBKEY = ''
   Invoke-Step 'Build de Tauri' { npm run tauri build }
 }
