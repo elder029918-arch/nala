@@ -6,18 +6,33 @@ android {
     namespace 'app.nala.remote'
     compileSdk 36
 
+    signingConfigs {
+        nala {
+            if (System.getenv('NALA_KEYSTORE')) {
+                storeFile file(System.getenv('NALA_KEYSTORE'))
+                storePassword System.getenv('NALA_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('NALA_KEY_ALIAS')
+                keyPassword System.getenv('NALA_KEY_PASSWORD')
+            }
+        }
+    }
+
     defaultConfig {
         applicationId 'app.nala.remote'
         minSdk 29
         // 34: la app dibuja sus propias barras de sistema sin el modo borde a borde obligatorio.
         targetSdk 34
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '1.1'
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            // Elder puede firmar con su propia clave (variables NALA_KEYSTORE, NALA_KEYSTORE_PASSWORD,
+            // NALA_KEY_ALIAS, NALA_KEY_PASSWORD). Si no las hay, se firma con la clave de depuración
+            // de este PC para poder instalarla igual.
+            signingConfig System.getenv('NALA_KEYSTORE') ? signingConfigs.nala : signingConfigs.debug
         }
     }
 

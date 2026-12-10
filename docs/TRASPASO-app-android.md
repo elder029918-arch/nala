@@ -14,13 +14,17 @@ La app de Android tiene que:
 4. Si el PC no responde o el token cambió (401/403), ofrecer «Reintentar» y «Escanear otra vez».
 5. Llevar el icono de la cachorrita golden y llamarse «Nala».
 
-## Estado actual: se cierra al abrirla
+## Estado actual (10 dic 2026, app 1.1)
 
-- Código en `mobile/android/` (Java, una sola actividad, sin AppCompat). Se compila con `npm run android`, que deja `release/Nala-movil.apk`.
-- Elder la instaló en su Android y al abrirla sale un diálogo del sistema: **«Nala encontró un error. Nala está utilizando técnicas de refuerzo de seguridad que no son compatibles con la versión actual de Android…»**, con un enlace «Ver historial».
-  - Ese texto es el aviso genérico de cierre (crash) de algunas capas de fabricante (ColorOS/realme/OnePlus, HyperOS…). No describe la causa real.
-  - **Primer paso: conseguir la traza del error.** Pedir a Elder que toque «Ver historial» y mande captura, o conectar el móvil por USB con la depuración USB activada y ejecutar `adb logcat -b crash` (adb está en `%LOCALAPPDATA%\Android\Sdk\platform-tools`). No adivinar sin la traza.
-- No se probó en ningún emulador: no hay AVD creado. Crear uno (Android 14 o 15, imagen x86_64 con Google APIs) e instalar con `adb install -r` antes de dárselo a Elder.
+- Código en `mobile/android/` (Java, una sola actividad, sin AppCompat). `npm run android` pasa las pruebas unitarias, compila la versión **release** (no depurable) y la deja en `release/Nala-movil.apk`.
+- La release va firmada con la clave de depuración de este PC, salvo que existan las variables `NALA_KEYSTORE`, `NALA_KEYSTORE_PASSWORD`, `NALA_KEY_ALIAS` y `NALA_KEY_PASSWORD` (la clave la crea y guarda Elder).
+- **Probado en emulador** (AVD `nala_test`, Android 17, páginas de 16 KB) contra un servidor HTTPS de prueba con certificado propio:
+  - La app abre y el emparejamiento funciona.
+  - Carga la página de control: música, apps, confirmación de apagar, pantalla en vivo.
+  - Con una huella falsa, se niega con «Este no es tu PC».
+  - La release abre sin cerrarse.
+- Para probar sin cámara, solo la versión de depuración acepta emparejar con `adb shell am start -n app.nala.remote/.MainActivity -d '<url del QR>'`. La release lo ignora, para que otra app no pueda cambiar el PC.
+- **Pendiente:** confirmar en el móvil de Elder. La 1.0 (APK de depuración) se cerraba al abrirla, con el aviso de su capa de fabricante sobre «técnicas de refuerzo de seguridad». La 1.1 ya no es depurable; si sigue cerrándose, conseguir la traza con «Ver historial» o con `adb logcat -b crash` y revisar las sospechas de abajo.
 
 ### Sospechas, a comprobar con la traza
 

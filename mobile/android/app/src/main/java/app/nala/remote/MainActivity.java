@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -15,6 +16,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -53,6 +55,11 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("pairing", MODE_PRIVATE);
         String url = prefs.getString("url", null), fp = prefs.getString("fp", null);
         if (url != null && fp != null) pairing = new Pairing(url, fp);
+        // Solo en la versión de depuración: emparejar con `adb shell am start -d <url del QR>`
+        // (para probar sin cámara). En la versión normal otra app no puede cambiar el PC.
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        Pairing fromIntent = debuggable && getIntent().getData() != null ? Pairing.parse(getIntent().getData().toString()) : null;
+        if (fromIntent != null) save(fromIntent);
         if (pairing == null) showWelcome(null);
         else showRemote();
     }
@@ -101,7 +108,11 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        // La página reconoce la app (p. ej. para ocultar el dictado, que en WebView no funciona).
+        s.setUserAgentString(s.getUserAgentString() + " NalaApp/1");
         web.setWebViewClient(new Client());
+        // Sin esto, los confirm() y alert() de la página (p. ej. al apagar el PC) no se ven.
+        web.setWebChromeClient(new WebChromeClient());
         setContentView(web);
         web.loadUrl(pairing.url);
     }
@@ -188,9 +199,13 @@ public class MainActivity extends Activity {
                     : "Ese código no es de Nala.");
             return;
         }
+        save(p);
+        showRemote();
+    }
+
+    private void save(Pairing p) {
         pairing = p;
         prefs.edit().putString("url", p.url).putString("fp", p.fingerprint).apply();
-        showRemote();
     }
 
     // ---------- Ciclo de vida ----------

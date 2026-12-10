@@ -67,6 +67,7 @@
   input[type=text], textarea { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: 14px; padding: 12px 14px; outline: none; resize: none; }
   .go { padding: 0 18px; background: var(--fur); color: var(--ink); font-weight: 700; }
   .mic { width: 48px; flex-shrink: 0; font-size: 19px; }
+  .mic[hidden] { display: none; }
   .mic.on { background: var(--alert); animation: pulse 1s infinite; }
   @keyframes pulse { 50% { opacity: .6; } }
   .reply { font-size: 14px; margin-top: 10px; min-height: 1.4em; color: #ffffffd0; }
@@ -354,6 +355,8 @@
   });
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  // La app de Android (WebView) no tiene dictado: se usa el micrófono del teclado.
+  if (!Recognition || navigator.userAgent.includes('NalaApp/')) $('mic').hidden = true;
   let rec = null;
   $('mic').addEventListener('click', () => {
     if (rec) { rec.stop(); return; }
