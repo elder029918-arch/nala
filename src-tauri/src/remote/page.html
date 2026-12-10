@@ -79,6 +79,8 @@
   .grid.four { grid-template-columns: repeat(4, 1fr); }
   .grid button { padding: 13px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .grid button.danger { color: var(--alert); }
+  .unlink { display: block; text-align: center; color: var(--muted, #9a9aa3); font-size: 14px; padding: 10px 0 18px; text-decoration: none; }
+  .unlink[hidden] { display: none; }
 
   .msg { text-align: center; color: var(--muted); padding: 40px 12px; }
   .msg b { color: var(--text); }
@@ -165,6 +167,8 @@
         <button id="off" class="danger">Apagar</button>
       </div>
     </div>
+    <!-- Solo en la app de Android: olvida este PC en el móvil (la app intercepta el enlace). -->
+    <a id="unlink" class="unlink" href="nala-app://unlink" hidden>Desvincular este móvil</a>
   </section>
 
   <!-- Pantalla y mouse: se mira y se mueve el puntero a la vez -->
@@ -357,6 +361,7 @@
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   // La app de Android (WebView) no tiene dictado: se usa el micrófono del teclado.
   if (!Recognition || navigator.userAgent.includes('NalaApp/')) $('mic').hidden = true;
+  if (navigator.userAgent.includes('NalaApp/')) $('unlink').hidden = false;
   let rec = null;
   $('mic').addEventListener('click', () => {
     if (rec) { rec.stop(); return; }

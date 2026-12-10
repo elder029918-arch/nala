@@ -28,6 +28,11 @@ public final class Pairing {
         return "https://" + alt + ":" + u.getPort() + "/?" + u.getRawQuery();
     }
 
+    /** Enlace «Desvincular este móvil» de la página de control. */
+    public static boolean isUnlinkLink(String url) {
+        return "nala-app://unlink".equals(url);
+    }
+
     /** Direcciones a probar, en orden: la de casa y luego la de Tailscale. */
     public java.util.List<String> candidates() {
         java.util.List<String> out = new java.util.ArrayList<>();

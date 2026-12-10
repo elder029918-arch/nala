@@ -49,6 +49,14 @@ public class PairingTest {
     }
 
     @Test
+    public void recognizesTheUnlinkLinkOfTheControlPage() {
+        assertTrue(Pairing.isUnlinkLink("nala-app://unlink"));
+        assertFalse(Pairing.isUnlinkLink("https://192.168.1.20:47470/unlink"));
+        assertFalse(Pairing.isUnlinkLink("nala-app://otra-cosa"));
+        assertFalse(Pairing.isUnlinkLink(null));
+    }
+
+    @Test
     public void fingerprintIsSha256Hex() {
         assertEquals(FP, Pairing.sha256Hex("abc".getBytes()));
         assertTrue(Pairing.matches(FP.toUpperCase(), "abc".getBytes()));

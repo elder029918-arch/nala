@@ -489,6 +489,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_android_app_gets_an_unlink_link_hidden_from_browsers() {
+        assert!(PAGE.contains(r#"href="nala-app://unlink" hidden"#));
+        assert!(PAGE.contains("$('unlink').hidden = false"));
+    }
+
+    #[test]
     fn pairing_url_carries_token_and_certificate_fingerprint() {
         let ip: IpAddr = "192.168.1.20".parse().unwrap();
         assert_eq!(pairing_url(ip, "tok", Some("ab12"), None), format!("https://192.168.1.20:{PORT}/?t=tok&fp=ab12"));

@@ -97,7 +97,29 @@ public class MainActivity extends Activity {
         col.addView(button("Reintentar", true, v -> showRemote()));
         col.addView(space(10));
         col.addView(button("Escanear el código otra vez", false, v -> scan()));
+        col.addView(space(10));
+        col.addView(button("Desvincular este móvil", false, v -> askUnlink()));
         setContentView(col);
+    }
+
+    /** Olvida el PC (dirección, token y huella) tras confirmarlo, y vuelve al inicio. */
+    private void askUnlink() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("¿Desvincular este móvil?")
+                .setMessage("La app olvidará tu PC y tendrás que escanear el código otra vez para usarla. "
+                        + "Para que nadie más pueda entrar con el enlace anterior, genera uno nuevo en el PC (Ajustes → Móvil).")
+                .setPositiveButton("Desvincular", (d, w) -> unlink())
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void unlink() {
+        connectAttempt++;
+        pairing = null;
+        prefs.edit().clear().apply();
+        android.webkit.CookieManager.getInstance().removeAllCookies(null);
+        android.webkit.WebStorage.getInstance().deleteAllData();
+        showWelcome(null);
     }
 
     /**
@@ -201,7 +223,12 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
-            if (sameHost(req.getUrl().toString())) return false;
+            String link = req.getUrl().toString();
+            if (Pairing.isUnlinkLink(link)) {
+                askUnlink();
+                return true;
+            }
+            if (sameHost(link)) return false;
             // Cualquier otro enlace se abre fuera de la app.
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl()));
