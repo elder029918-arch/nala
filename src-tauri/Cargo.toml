@@ -1,6 +1,6 @@
 [package]
 name = "nala"
-version = "0.9.4"
+version = "0.9.5"
 description = "Nala, un notch con mascota para Windows"
 authors = ["Elder"]
 edition = "2024"

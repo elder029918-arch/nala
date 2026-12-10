@@ -23,6 +23,7 @@
   import { form, loadForm } from './controls.svelte';
   import { invoke } from '@tauri-apps/api/core';
   import nalaIcon from './nala-icon.png';
+  import Glyph from '../lib/Glyph.svelte';
 
   import { filterSections, rowLabels } from './search';
   import { PAGE_ACCENT } from '../pages/meta';
@@ -32,25 +33,25 @@
   const kw = (file: string) => rowLabels(sources[`./sections/${file}.svelte`] ?? '');
 
   const sections = [
-    { id: 'general', label: 'General', icon: '⚙️', color: '#636366', component: General, keywords: kw('General') },
-    { id: 'notch', label: 'Pantalla', icon: '🖥️', color: '#0a84ff', component: NotchSection, keywords: ['notch', ...kw('NotchSection')] },
-    { id: 'pages', label: 'Páginas', icon: '📑', color: '#5e5ce6', component: PagesSection, keywords: kw('PagesSection') },
-    { id: 'music', label: 'Música y letras', icon: '🎵', color: PAGE_ACCENT.music, component: MusicSection, keywords: kw('MusicSection') },
-    { id: 'pomodoro', label: 'Pomodoro', icon: '⏱️', color: PAGE_ACCENT.pomodoro, component: PomodoroSection, keywords: kw('PomodoroSection') },
-    { id: 'todo', label: 'Tareas', icon: '✅', color: PAGE_ACCENT.todo, component: TodoSection, keywords: kw('TodoSection') },
-    { id: 'water', label: 'Agua', icon: '💧', color: PAGE_ACCENT.water, component: WaterSection, keywords: kw('WaterSection') },
-    { id: 'calendar', label: 'Calendario', icon: '📅', color: PAGE_ACCENT.calendar, component: CalendarSection, keywords: kw('CalendarSection') },
-    { id: 'weather', label: 'Clima', icon: '🌤️', color: PAGE_ACCENT.weather, component: WeatherSection, keywords: kw('WeatherSection') },
-    { id: 'prayer', label: 'Oración', icon: '🕌', color: PAGE_ACCENT.prayer, component: PrayerSection, keywords: kw('PrayerSection') },
-    { id: 'widgets', label: 'Widgets', icon: '🧩', color: PAGE_ACCENT.widgets, component: WidgetsSection, keywords: kw('WidgetsSection') },
-    { id: 'shelf', label: 'Estantería y OCR', icon: '🗂️', color: PAGE_ACCENT.shelf, component: ShelfSection, keywords: kw('ShelfSection') },
-    { id: 'ai', label: 'Pregúntale a Nala', icon: '💬', color: PAGE_ACCENT.chat, component: AiSection, keywords: ['groq', ...kw('AiSection')] },
-    { id: 'voice', label: 'Voz', icon: '🎙️', color: '#bf5af2', component: VoiceSection, keywords: ['micrófono', 'oye nala', 'hablar', 'entrenar', 'acento', 'costeño', 'mis palabras', ...kw('VoiceSection')] },
-    { id: 'remote', label: 'Móvil', icon: '📱', color: '#30d158', component: RemoteSection, keywords: ['celular', 'teléfono', 'qr', 'control remoto', ...kw('RemoteSection')] },
-    { id: 'hud', label: 'HUD y avisos', icon: '🔊', color: '#ff9f0a', component: HudSection, keywords: kw('HudSection') },
-    { id: 'notify', label: 'Notificaciones', icon: '🔔', color: '#ff453a', component: NotifySection, keywords: kw('NotifySection') },
-    { id: 'mascot', label: 'Mascota', icon: '⭐', color: '#ffd60a', component: MascotSection, keywords: kw('MascotSection') },
-    { id: 'about', label: 'Acerca de', icon: 'ℹ️', color: '#8e8e93', component: AboutSection, keywords: ['versión', 'actualizaciones', ...kw('AboutSection')] },
+    { id: 'general', label: 'General', icon: 'gear', color: '#636366', component: General, keywords: kw('General') },
+    { id: 'notch', label: 'Pantalla', icon: 'monitor', color: '#0a84ff', component: NotchSection, keywords: ['notch', ...kw('NotchSection')] },
+    { id: 'pages', label: 'Páginas', icon: 'pages', color: '#5e5ce6', component: PagesSection, keywords: kw('PagesSection') },
+    { id: 'music', label: 'Música y letras', icon: 'note', color: PAGE_ACCENT.music, component: MusicSection, keywords: kw('MusicSection') },
+    { id: 'pomodoro', label: 'Pomodoro', icon: 'timer', color: PAGE_ACCENT.pomodoro, component: PomodoroSection, keywords: kw('PomodoroSection') },
+    { id: 'todo', label: 'Tareas', icon: 'check', color: PAGE_ACCENT.todo, component: TodoSection, keywords: kw('TodoSection') },
+    { id: 'water', label: 'Agua', icon: 'drop', color: PAGE_ACCENT.water, component: WaterSection, keywords: kw('WaterSection') },
+    { id: 'calendar', label: 'Calendario', icon: 'calendar', color: PAGE_ACCENT.calendar, component: CalendarSection, keywords: kw('CalendarSection') },
+    { id: 'weather', label: 'Clima', icon: 'cloud', color: PAGE_ACCENT.weather, component: WeatherSection, keywords: kw('WeatherSection') },
+    { id: 'prayer', label: 'Oración', icon: 'moon', color: PAGE_ACCENT.prayer, component: PrayerSection, keywords: kw('PrayerSection') },
+    { id: 'widgets', label: 'Widgets', icon: 'grid', color: PAGE_ACCENT.widgets, component: WidgetsSection, keywords: kw('WidgetsSection') },
+    { id: 'shelf', label: 'Estantería y OCR', icon: 'tray', color: PAGE_ACCENT.shelf, component: ShelfSection, keywords: kw('ShelfSection') },
+    { id: 'ai', label: 'Pregúntale a Nala', icon: 'chat', color: PAGE_ACCENT.chat, component: AiSection, keywords: ['groq', ...kw('AiSection')] },
+    { id: 'voice', label: 'Voz', icon: 'mic', color: '#bf5af2', component: VoiceSection, keywords: ['micrófono', 'oye nala', 'hablar', 'entrenar', 'acento', 'costeño', 'mis palabras', ...kw('VoiceSection')] },
+    { id: 'remote', label: 'Móvil', icon: 'phone', color: '#30d158', component: RemoteSection, keywords: ['celular', 'teléfono', 'qr', 'control remoto', ...kw('RemoteSection')] },
+    { id: 'hud', label: 'HUD y avisos', icon: 'speaker', color: '#ff9f0a', component: HudSection, keywords: kw('HudSection') },
+    { id: 'notify', label: 'Notificaciones', icon: 'bell', color: '#ff453a', component: NotifySection, keywords: kw('NotifySection') },
+    { id: 'mascot', label: 'Mascota', icon: 'paw', color: '#e3a33b', component: MascotSection, keywords: kw('MascotSection') },
+    { id: 'about', label: 'Acerca de', icon: 'info', color: '#8e8e93', component: AboutSection, keywords: ['versión', 'actualizaciones', ...kw('AboutSection')] },
   ];
   let query = $state('');
   let shown = $derived(filterSections(sections, query));
@@ -82,7 +83,7 @@
     <input class="search" type="search" placeholder="🔍 Buscar ajuste" bind:value={query} />
     {#snippet item(s: (typeof sections)[number])}
       <button class:active={active === s.id} onclick={() => (active = s.id)}>
-        <span class="sq" style:background={s.color}>{s.icon}</span>{s.label}
+        <span class="sq" style:background={s.color}><Glyph name={s.icon} size={15} stroke={2.2} /></span>{s.label}
       </button>
     {/snippet}
     {#each main as s (s.id)}{@render item(s)}{/each}
@@ -151,7 +152,7 @@
   nav button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: #d6d6dc; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
   nav button:hover { background: #303138; }
   nav button.active { background: #3a3b44; color: #fff; }
-  .sq { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25); }
+  .sq { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25); }
   hr { border: 0; border-top: 1px solid #36373d; margin: 8px 6px; width: calc(100% - 12px); }
   .none { font-size: 12px; opacity: 0.5; margin: 6px 10px; }
   main { flex: 1; padding: 14px 22px 22px; overflow-y: auto; }

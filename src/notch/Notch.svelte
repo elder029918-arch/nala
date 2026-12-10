@@ -35,7 +35,8 @@
   import { notchHidden } from './hideState';
   import { mascotReacting } from '../mascot/visible';
   import { hitArea } from './hitRect';
-  import { PAGE_ACCENT } from '../pages/meta';
+  import Glyph from '../lib/Glyph.svelte';
+  import { PAGE_ACCENT, PAGE_META } from '../pages/meta';
   import PupNap from '../mascot/PupNap.svelte';
   import { notchPup } from '../mascot/notchPup';
   import { away, initPresence } from '../lib/presence';
@@ -43,7 +44,7 @@
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
   const MINIMAL = { w: 140, h: 28, r: 14 };
-  const OPEN = { w: 560, h: 196, r: 32 };
+  const OPEN = { w: 500, h: 178, r: 30 };
   const MUSIC = { w: 240, h: 34, r: 17 };
   const LYRIC = { w: 360, h: 34, r: 17 };
   const TOAST = { w: 300, h: 34, r: 17 };
@@ -59,7 +60,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const registered = pages();
   let allPages = $derived(orderedPages(registered, $settings.pages));
-  let hoverDot = $state<number | null>(null);
+  let barHover = $state(false);
   let swipe = initialSwipe();
 
   function go(step: -1 | 1) {
@@ -209,7 +210,7 @@
     oncontextmenu={openSettings}
   >
     {#if open}
-      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" style:--accent={PAGE_ACCENT[page?.id ?? ''] ?? '#ffffff'} onwheel={onWheel}>
+      <div class="content" class:blur={$settings.motionBlur} style:--dur="{durationMs}ms" style:font-size="{scale}em" class:bare={page?.id === 'music' && card === null && !$ocr && !shouldShowStartupCard($settings)} style:--accent={PAGE_ACCENT[page?.id ?? ''] ?? '#ffffff'} onwheel={onWheel}>
         {#if talking}<VoicePill view={$voice} strip />{:else if toast}<ToastPill {toast} strip />{/if}
         {#if $ocr}
           <OcrCard />
@@ -226,20 +227,28 @@
           <button class="arrow l" aria-label="Página anterior" disabled={pageIndex === 0} onclick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
           <button class="arrow r" aria-label="Página siguiente" disabled={pageIndex >= allPages.length - 1} onclick={(e) => { e.stopPropagation(); go(1); }}>›</button>
         {/if}
-        {#if allPages.length > 1}
-          <div class="dots">
-            {#each allPages as p, i (p.id)}
-              <button
-                class="dot"
-                class:active={i === pageIndex}
-                aria-label={p.title}
-                onmouseenter={() => (hoverDot = i)}
-                onmouseleave={() => (hoverDot = null)}
-                onclick={(e) => { e.stopPropagation(); pageIndex = i; }}
-              >
-                {#if $settings.pageIcons && hoverDot === i}<span class="dot-icon">{p.icon}</span>{/if}
-              </button>
-            {/each}
+        {#if allPages.length > 1 || $settings.pageIcons}
+          <!-- Puntos de página; al pasar el ratón, una píldora con el icono de cada página y Ajustes. -->
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div class="pagebar" class:icons={$settings.pageIcons && barHover} onmouseenter={() => (barHover = true)} onmouseleave={() => (barHover = false)}>
+            {#if $settings.pageIcons && barHover}
+              {#each allPages as p, i (p.id)}
+                <button
+                  class="pg"
+                  class:active={i === pageIndex}
+                  style:--c={PAGE_ACCENT[p.id] ?? '#fff'}
+                  aria-label={p.title}
+                  title={p.title}
+                  onclick={(e) => { e.stopPropagation(); pageIndex = i; }}
+                ><Glyph name={PAGE_META[p.id]?.glyph ?? 'grid'} size={15} /></button>
+              {/each}
+              <span class="sep"></span>
+              <button class="pg" aria-label="Ajustes" title="Ajustes" onclick={(e) => { e.stopPropagation(); openSettings(e); }}><Glyph name="gear" size={15} /></button>
+            {:else}
+              {#each allPages as p, i (p.id)}
+                <button class="dot" class:active={i === pageIndex} aria-label={p.title} onclick={(e) => { e.stopPropagation(); pageIndex = i; }}></button>
+              {/each}
+            {/if}
           </div>
         {/if}
       </div>
@@ -288,17 +297,25 @@
   @keyframes eq { 0%, 100% { height: 3px; } 50% { height: 12px; } }
   .content { position: relative; height: 100%; padding: 30px 40px 14px; box-sizing: border-box; animation: appear var(--dur) cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: top center; }
   .content.blur { animation-name: appear-blur; }
-  .dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
-  .dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,0.35); cursor: pointer; transition: width 0.2s ease; }
-  .dot { position: relative; }
-  .dot.active { background: #fff; width: 16px; }
+  .content.bare { padding: 16px 44px 30px; }
+  .content.bare .page-title { display: none; }
+  .pagebar {
+    position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 5px;
+    padding: 6px 12px; border-radius: 999px; transition: background 0.18s ease;
+  }
+  .pagebar.icons { gap: 2px; padding: 3px 6px; background: #1c1c1f; box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.08); }
+  .dot { width: 5px; height: 5px; padding: 0; border: 0; border-radius: 3px; background: rgba(255,255,255,0.3); cursor: pointer; transition: width 0.2s ease; }
+  .dot.active { background: #fff; width: 14px; }
+  .pg { width: 26px; height: 22px; padding: 0; border: 0; border-radius: 7px; background: none; color: #9a9aa1; cursor: pointer; display: grid; place-items: center; }
+  .pg:hover { color: #fff; background: rgba(255,255,255,0.08); }
+  .pg.active { color: var(--c); }
+  .sep { width: 1px; height: 14px; background: rgba(255,255,255,0.15); margin: 0 3px; }
   .page-title { position: absolute; top: 9px; left: 40px; font-size: 13px; font-weight: 700; color: var(--accent); letter-spacing: 0.01em; }
-  .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: #1c1c1f; color: #ddd; font-size: 17px; line-height: 1; cursor: pointer; z-index: 2; display: flex; align-items: center; justify-content: center; }
-  .arrow:hover:not(:disabled) { background: #2c2c30; color: #fff; }
-  .arrow:disabled { opacity: 0.3; cursor: default; }
-  .arrow.l { left: 8px; }
-  .arrow.r { right: 8px; }
-  .dot-icon { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; pointer-events: none; }
+  .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 22px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: rgba(255,255,255,0.35); font-size: 20px; line-height: 1; cursor: pointer; z-index: 2; display: flex; align-items: center; justify-content: center; transition: color 0.15s ease; }
+  .arrow:hover:not(:disabled) { color: #fff; }
+  .arrow:disabled { opacity: 0.25; cursor: default; }
+  .arrow.l { left: 10px; }
+  .arrow.r { right: 10px; }
   @keyframes appear { from { opacity: 0; transform: scale(0.96) translateY(-6px); filter: blur(4px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
   @keyframes appear-blur { from { opacity: 0; transform: scale(0.94); filter: blur(8px); } to { opacity: 1; transform: none; filter: blur(0); } }
 </style>
