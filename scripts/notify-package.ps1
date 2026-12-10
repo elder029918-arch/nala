@@ -1,6 +1,12 @@
 # Genera src-tauri/packaging/Nala.msix: paquete "sparse" que da identidad a nala.exe para leer
 # las notificaciones de Windows. Lo firma si existe el certificado de `npm run notify-setup`.
 $ErrorActionPreference = 'Stop'
+# Lanzado desde PowerShell 7 (GitHub Actions), PowerShell 5 hereda sus rutas de módulos y se
+# queda sin la unidad Cert:. Con las rutas del sistema carga sus propios módulos.
+if ($PSVersionTable.PSVersion.Major -le 5) {
+  $env:PSModulePath = [Environment]::GetEnvironmentVariable('PSModulePath', 'Machine')
+  Import-Module Microsoft.PowerShell.Security
+}
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $out = 'src-tauri/packaging/Nala.msix'
 $version = (Get-Content -Raw 'package.json' | ConvertFrom-Json).version
