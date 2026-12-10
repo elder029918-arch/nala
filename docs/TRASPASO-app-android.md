@@ -24,7 +24,15 @@ La app de Android tiene que:
   - Con una huella falsa, se niega con «Este no es tu PC».
   - La release abre sin cerrarse.
 - Para probar sin cámara, solo la versión de depuración acepta emparejar con `adb shell am start -n app.nala.remote/.MainActivity -d '<url del QR>'`. La release lo ignora, para que otra app no pueda cambiar el PC.
-- **Pendiente:** confirmar en el móvil de Elder. La 1.0 (APK de depuración) se cerraba al abrirla, con el aviso de su capa de fabricante sobre «técnicas de refuerzo de seguridad». La 1.1 ya no es depurable; si sigue cerrándose, conseguir la traza con «Ver historial» o con `adb logcat -b crash` y revisar las sospechas de abajo.
+- **La 1.1 (release, no depurable) TAMBIÉN se cierra al abrirla en el móvil de Elder** (10 dic 2026), con el mismo aviso de su capa de fabricante: «Nala está utilizando técnicas de refuerzo de seguridad que no son compatibles con la versión actual de Android». En el emulador (Android 17 puro) abre y funciona entera. El fallo depende del móvil.
+  1. **Antes de tocar código, conseguir la traza.** Pedir a Elder: (a) la marca, modelo y versión de Android del móvil (Ajustes → Acerca del teléfono); (b) captura de «Ver historial» en el aviso; o (c) activar Opciones de desarrollador → Depuración USB, conectar por cable y ejecutar `adb logcat -b crash` y `adb logcat | findstr /i "nala AndroidRuntime"` justo al abrir la app.
+  2. Ese aviso lo muestran capas como ColorOS/realme/OnePlus o HyperOS cuando la app muere al arrancar. También puede salir si el sistema no acepta el APK o la firma: comprobar si la app llega a crear proceso (`adb shell pidof app.nala.remote`).
+  3. Si no hay traza, probar en este orden, compilando y dándole a Elder un APK por cada intento (subir `versionCode` cada vez):
+     - Bajar la cadena de compilación a una estable y conocida: AGP 8.7.x + Gradle 8.10 + JDK 17/21 (Temurin; `JAVA_HOME` solo para el build). Hoy se usa AGP 9.3.1 + Gradle 9.7.1 + JDK 25, muy nuevos.
+     - Proyecto mínimo de prueba: solo una actividad con un `TextView` y sin zxing. Si ese abre, el culpable es una dependencia o el tema. Después añadir el WebView y luego el lector de QR.
+     - Cambiar el tema a `@android:style/Theme.DeviceDefault.NoActionBar` y quitar los colores de barras del XML.
+     - `targetSdk 35` con borde a borde y manejo de insets, por si la capa exige un target reciente.
+     - Firmar con una clave propia de Elder en vez de la de depuración. Algunas capas desconfían de la firma «Android Debug». Elder crea la clave con `keytool` y exporta las variables `NALA_KEYSTORE*`; el build ya las usa.
 
 ### Sospechas, a comprobar con la traza
 
@@ -50,6 +58,21 @@ La app de Android tiene que:
 - La página usa `webkitSpeechRecognition` para dictar; en WebView no existe. Ocultar ese botón dentro de la app, por ejemplo con un User-Agent propio o un `?app=1` que la página detecte, o aceptar que se dicte con el micrófono del teclado.
 - La pestaña «Pantalla y mouse» pide frames unos 8 por segundo y se detiene con `visibilitychange`; la app llama a `web.onPause()` y `web.onResume()`.
 - Si la IP del PC cambia, hay que volver a escanear. Una mejora opcional sería buscar el PC con mDNS/NSD (`_nala._tcp`), pero el PC aún no lo anuncia.
+
+## Tarea nueva: usar Nala fuera de la red de casa
+
+Elder quiere controlar el PC desde el móvil **también fuera de su Wi-Fi** (datos móviles u otra red). Hoy el servidor solo escucha en la red local, `auth::is_private` filtra IPs, y el QR lleva la IP local.
+
+Opciones, de mejor a peor:
+
+1. **Tailscale (recomendada).** Red privada cifrada entre el PC y el móvil, sin abrir puertos.
+   - Elder instala Tailscale en el PC y en el móvil con la misma cuenta; él crea la cuenta e inicia sesión.
+   - En Nala: aceptar también conexiones desde direcciones de Tailscale (100.64.0.0/10 y fd7a:115c:a1e0::/48) en `auth::is_private`, con una prueba. En Ajustes → Móvil, una opción «Usar fuera de casa (Tailscale)» que genere el QR con la IP 100.x del PC o su nombre MagicDNS.
+   - En la app: guardar varias direcciones (local y Tailscale) con la misma huella e intentar primero la local y luego la de Tailscale. La huella del certificado sigue siendo la misma, así que la seguridad no cambia.
+2. **Cloudflare Tunnel o similar.** Expone el PC a Internet a través de un dominio. Más frágil: hay que proteger el token, limitar intentos y tener cuidado con «Ver la pantalla» y con mouse y teclado. Solo con el visto bueno explícito de Elder.
+3. **Abrir el puerto en el router.** No recomendado: deja el control del PC expuesto a Internet.
+
+Lo que no cambia: todo apagado por defecto, el token y la huella en el QR, y el aviso en el PC cuando alguien ve la pantalla. Fuera de casa, recordar que el streaming de pantalla gasta datos (unos 8 fps a 1280 px; quizá bajar la calidad o los fps fuera de la red local).
 
 ## Cómo comprobar que funciona (criterios de aceptación)
 
