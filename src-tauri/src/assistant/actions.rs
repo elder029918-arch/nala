@@ -16,6 +16,8 @@ pub enum Step {
     Media(&'static str),
     Volume(VolumeAction),
     OpenUri { uri: String, label: String },
+    /// Música en YouTube Music: en su app (acceso directo del navegador) si está instalada; si no, la web.
+    Music { url: String, app: Option<PathBuf>, label: String },
     /// Carpeta, Configuración, herramienta de Windows o web.
     OpenTarget { target: String, label: String },
     System(SystemAction),
@@ -31,14 +33,22 @@ pub struct Outcome {
     pub text: String,
 }
 
-/// Dónde buscar música: Spotify si está instalado; si no, YouTube Music en el navegador.
-pub fn music_target(query: &str, spotify_installed: bool) -> String {
-    let q = encode(query.trim());
-    if spotify_installed {
-        format!("spotify:search:{q}")
-    } else {
-        format!("https://music.youtube.com/search?q={q}")
+/// Búsqueda de música: siempre YouTube Music.
+pub fn music_target(query: &str) -> String {
+    format!("https://music.youtube.com/search?q={}", encode(query.trim()))
+}
+
+/// Argumentos para abrir una app web instalada (Brave, Chrome, Edge) directamente en `url`,
+/// a partir de los argumentos de su acceso directo (`--profile-directory=… --app-id=…`).
+pub fn web_app_args(shortcut_args: &str, url: &str) -> Option<Vec<String>> {
+    let parts: Vec<&str> = shortcut_args.split_whitespace().collect();
+    if !parts.iter().any(|p| p.starts_with("--app-id=")) {
+        return None;
     }
+    let mut out: Vec<String> =
+        parts.iter().filter(|p| p.starts_with("--profile-directory=") || p.starts_with("--app-id=")).map(|p| p.to_string()).collect();
+    out.push(format!("--app-launch-url-for-shortcuts-menu-item={url}"));
+    Some(out)
 }
 
 /// Codificación de URL (todo menos letras, cifras y `-_.~`).
@@ -107,8 +117,8 @@ pub fn plan(intent: Intent, apps: &[AppEntry], files: &[AppEntry]) -> Step {
         }),
         Intent::Volume(v) => Step::Volume(v),
         Intent::PlayMusic(q) => {
-            let spotify = find_app(apps, "spotify").is_some();
-            Step::OpenUri { uri: music_target(&q, spotify), label: q }
+            let app = apps.iter().find(|a| normalize(&a.name) == "youtube music").map(|a| a.path.clone());
+            Step::Music { url: music_target(&q), app, label: q }
         }
         Intent::Chat(t) => Step::Chat(t),
     }
@@ -177,6 +187,17 @@ pub fn run(app: &tauri::AppHandle, step: Step) -> Outcome {
             true => ok(format!("Buscando «{label}»")),
             false => Outcome { ok: false, text: "No pude abrir la música".into() },
         },
+        Step::Music { url, app, label } => {
+            let in_app = app.as_deref().and_then(super::apps::read_shortcut).and_then(|(exe, args)| {
+                let args = web_app_args(&args, &url)?;
+                std::process::Command::new(exe).args(args).spawn().ok()
+            });
+            if in_app.is_some() || shell_open(std::ffi::OsStr::new(&url)) {
+                ok(format!("Buscando «{label}» en YouTube Music"))
+            } else {
+                Outcome { ok: false, text: "No pude abrir YouTube Music".into() }
+            }
+        }
         Step::OpenTarget { target, label } => match shell_open(std::ffi::OsStr::new(&target)) {
             true => ok(format!("Abriendo {label}")),
             false => Outcome { ok: false, text: format!("No pude abrir {label}") },
@@ -286,8 +307,22 @@ mod tests {
 
     #[test]
     fn music_targets() {
-        assert_eq!(music_target("bad bunny", true), "spotify:search:bad%20bunny");
-        assert_eq!(music_target("café", false), "https://music.youtube.com/search?q=caf%C3%A9");
+        assert_eq!(music_target("café"), "https://music.youtube.com/search?q=caf%C3%A9");
+    }
+
+    #[test]
+    fn web_app_opens_on_the_search() {
+        let args = " --profile-directory=Default --app-id=cinhimbnkkaeohfgghhklpknlkffjgod";
+        assert_eq!(
+            web_app_args(args, "https://music.youtube.com/search?q=x"),
+            Some(vec![
+                "--profile-directory=Default".to_string(),
+                "--app-id=cinhimbnkkaeohfgghhklpknlkffjgod".to_string(),
+                "--app-launch-url-for-shortcuts-menu-item=https://music.youtube.com/search?q=x".to_string(),
+            ])
+        );
+        assert_eq!(web_app_args("--app-id=abc", "u"), Some(vec!["--app-id=abc".to_string(), "--app-launch-url-for-shortcuts-menu-item=u".to_string()]));
+        assert_eq!(web_app_args("--new-window", "u"), None, "sin app-id no es una app web");
     }
 
     #[test]
@@ -297,8 +332,13 @@ mod tests {
         assert!(matches!(plan(Intent::OpenApp("xyz".into()), &a, &[]), Step::Fail(t) if t.starts_with("No encontré")));
         assert_eq!(plan(Intent::Media(MediaAction::Next), &a, &[]), Step::Media("next"));
         assert_eq!(plan(Intent::Media(MediaAction::Pause), &a, &[]), Step::Media("pause"));
-        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &a, &[]), Step::OpenUri { uri, .. } if uri == "spotify:search:jazz"));
-        assert!(matches!(plan(Intent::PlayMusic("jazz".into()), &apps(&[]), &[]), Step::OpenUri { uri, .. } if uri.starts_with("https://music.youtube.com")));
+        let ytm = "https://music.youtube.com/search?q=jazz".to_string();
+        assert_eq!(plan(Intent::PlayMusic("jazz".into()), &a, &[]), Step::Music { url: ytm.clone(), app: None, label: "jazz".into() }, "Spotify ya no se usa");
+        let with_app = apps(&["Spotify", "YouTube Music"]);
+        assert_eq!(
+            plan(Intent::PlayMusic("jazz".into()), &with_app, &[]),
+            Step::Music { url: ytm, app: Some("YouTube Music.lnk".into()), label: "jazz".into() }
+        );
         assert_eq!(plan(Intent::Chat("hola".into()), &a, &[]), Step::Chat("hola".into()));
     }
 

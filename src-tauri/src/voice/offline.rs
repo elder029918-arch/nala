@@ -434,9 +434,9 @@ mod tests {
     fn popular_apps_make_the_cut_even_late_in_the_alphabet() {
         let mut apps: Vec<String> = (0..100).map(|i| format!("App {i:03}")).collect();
         apps.push("WhatsApp".into());
-        apps.push("Spotify".into());
+        apps.push("YouTube Music".into());
         let p = offline_phrases(&apps);
-        assert!(p.contains(&"abre spotify".to_string()));
+        assert!(p.contains(&"abre youtube music".to_string()));
         assert!(p.contains(&"abre whatsapp".to_string()));
     }
 

@@ -439,7 +439,7 @@ pub fn remote_new_token(app: tauri::AppHandle) -> Result<RemoteInfo, String> {
 /// Apps para los botones del móvil: primero las conocidas, luego por orden alfabético.
 pub fn favorite_apps(names: &[String], n: usize) -> Vec<String> {
     const POPULAR: [&str; 16] = [
-        "spotify", "google chrome", "microsoft edge", "firefox", "whatsapp", "discord", "steam", "telegram",
+        "youtube music", "google chrome", "microsoft edge", "firefox", "whatsapp", "discord", "steam", "telegram",
         "visual studio code", "word", "excel", "powerpoint", "outlook", "teams", "netflix", "obs studio",
     ];
     let rank = |name: &str| {
@@ -706,7 +706,7 @@ Connection: close
 
     #[test]
     fn favorites_prefer_popular_apps_then_alphabetical() {
-        let names: Vec<String> = ["Zeta", "Spotify", "Alfa", "Google Chrome", "Beta"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(favorite_apps(&names, 3), vec!["Spotify", "Google Chrome", "Alfa"]);
+        let names: Vec<String> = ["Zeta", "Spotify", "Alfa", "Google Chrome", "YouTube Music", "Beta"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(favorite_apps(&names, 3), vec!["YouTube Music", "Google Chrome", "Alfa"]);
     }
 }

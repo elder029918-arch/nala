@@ -103,7 +103,7 @@ pub fn screen_size() -> (i32, i32) {
 #[cfg(windows)]
 pub fn frame(want: u32) -> Option<Vec<u8>> {
     let (w, h) = screen_size();
-    let px = crate::ocr::capture::capture(0, 0, w, h)?;
+    let px = crate::ocr::capture::capture_with_cursor(0, 0, w, h)?;
     let (w, h) = (w as u32, h as u32);
     let (nw, nh) = fit(w, h, want);
     encode(&downscale(&px, w, h, nw, nh), nw, nh)

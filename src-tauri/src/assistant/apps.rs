@@ -10,6 +10,31 @@ pub struct AppEntry {
 }
 
 /// Mejor coincidencia: exacta > empieza por > contiene; empate → nombre más corto, luego alfabético.
+/// Destino y argumentos de un acceso directo `.lnk`.
+#[cfg(windows)]
+pub fn read_shortcut(lnk: &std::path::Path) -> Option<(PathBuf, String)> {
+    use windows::core::{Interface, HSTRING};
+    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, STGM_READ};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+        link.cast::<IPersistFile>().ok()?.Load(&HSTRING::from(lnk.as_os_str()), STGM_READ).ok()?;
+        let mut target = [0u16; 1024];
+        link.GetPath(&mut target, std::ptr::null_mut(), 0).ok()?;
+        let mut args = [0u16; 2048];
+        link.GetArguments(&mut args).ok()?;
+        let s = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]);
+        let target = s(&target);
+        (!target.is_empty()).then(|| (PathBuf::from(target), s(&args)))
+    }
+}
+
+#[cfg(not(windows))]
+pub fn read_shortcut(_lnk: &std::path::Path) -> Option<(PathBuf, String)> {
+    None
+}
+
 pub fn find_app<'a>(apps: &'a [AppEntry], query: &str) -> Option<&'a AppEntry> {
     let q = normalize(query);
     if q.is_empty() {
@@ -175,5 +200,18 @@ mod tests {
     fn ignores_accents() {
         let a = apps(&["Calculadora", "Música"]);
         assert_eq!(find_app(&a, "musica").unwrap().name, "Música");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod real_shortcut {
+    #[test]
+    #[ignore = "lee los accesos directos reales del menú Inicio (no abre nada)"]
+    fn real_youtube_music_shortcut() {
+        let apps = super::merge_apps(super::scan_start_menu(), super::scan_packaged());
+        let ytm = apps.iter().find(|a| super::normalize(&a.name) == "youtube music").expect("YouTube Music en el menú Inicio");
+        let (exe, args) = super::read_shortcut(&ytm.path).expect("acceso directo legible");
+        println!("{} -> {} {}", ytm.path.display(), exe.display(), args);
+        assert!(crate::assistant::actions::web_app_args(&args, "u").is_some());
     }
 }

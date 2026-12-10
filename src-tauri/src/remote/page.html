@@ -99,6 +99,8 @@
   /* Mouse */
   .pad { height: 52vh; min-height: 260px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); touch-action: none; display: flex; align-items: center; justify-content: center; color: #ffffff40; font-size: 13px; text-align: center; padding: 20px; user-select: none; -webkit-user-select: none; }
   .pad.active { border-color: var(--fur); }
+  .pad.short { height: 30vh; min-height: 170px; margin-top: 10px; }
+  .hint b { color: var(--text); }
   .sens { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--muted); }
 
   /* Pestañas */
@@ -164,29 +166,14 @@
     </div>
   </section>
 
-  <!-- Pantalla -->
-  <section id="tab-screen" class="hidden">
-    <div id="screen-on">
-      <div class="screen" id="screen">
-        <img id="shot" alt="Pantalla del PC">
-        <div class="wait" id="screen-wait">Conectando con la pantalla…</div>
-        <button class="exit" id="exit-full">Salir</button>
-      </div>
-      <div class="bar-row needs-input">
-        <button id="s-left">Clic</button>
-        <button id="s-right">Clic derecho</button>
-        <button id="s-full">Pantalla completa</button>
-      </div>
-      <div class="bar-row" id="full-only">
-        <button id="s-full2">Pantalla completa</button>
-      </div>
-      <p class="hint needs-input">Desliza sobre la imagen para mover el puntero, toca para hacer clic, dos dedos para desplazar.</p>
+  <!-- Pantalla y mouse: se mira y se mueve el puntero a la vez -->
+  <section id="tab-control" class="hidden">
+    <div class="screen hidden" id="screen">
+      <img id="shot" alt="Pantalla del PC">
+      <div class="wait" id="screen-wait">Conectando con la pantalla…</div>
+      <button class="exit" id="exit-full">Salir</button>
     </div>
-    <p class="msg hidden" id="no-screen">Ver la pantalla está apagado.<br>Actívalo en el PC: Ajustes → Móvil → <b>Ver la pantalla</b>.</p>
-  </section>
-
-  <!-- Mouse -->
-  <section id="tab-mouse" class="hidden">
+    <p class="hint hidden" id="no-screen">Para ver aquí la pantalla del PC, actívala en el PC: Ajustes → Móvil → <b>Ver la pantalla</b>.</p>
     <div class="needs-input">
       <div class="pad" id="pad">Desliza un dedo para mover · toca para clic<br>dos dedos: desplazar · toque con dos dedos: clic derecho</div>
       <div class="bar-row">
@@ -196,6 +183,7 @@
       </div>
       <div class="sens"><span>Velocidad</span><input type="range" id="speed" min="1" max="5" step="0.5" value="2.5"></div>
     </div>
+    <div class="bar-row hidden" id="full-row"><button id="s-full">Ver a pantalla completa</button></div>
   </section>
 
   <!-- Teclado -->
@@ -247,8 +235,7 @@
 
 <nav class="tabs" id="tabs">
   <button data-tab="home" class="sel"><span>🐾</span>Inicio</button>
-  <button data-tab="screen"><span>🖥️</span>Pantalla</button>
-  <button data-tab="mouse"><span>🖱️</span>Mouse</button>
+  <button data-tab="control"><span>🖥️</span>Pantalla y mouse</button>
   <button data-tab="keys"><span>⌨️</span>Teclado</button>
 </nav>
 
@@ -278,15 +265,18 @@
   // ---------- Pestañas ----------
   function showTab(name) {
     tab = name;
-    for (const t of ['home', 'screen', 'mouse', 'keys']) $('tab-' + t).classList.toggle('hidden', t !== name);
+    for (const t of ['home', 'control', 'keys']) $('tab-' + t).classList.toggle('hidden', t !== name);
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === name));
-    const needs = name === 'mouse' || name === 'keys';
+    // El aviso de «mouse apagado» sale en Teclado, y en Pantalla y mouse solo si tampoco hay pantalla.
+    const needs = name === 'keys' || (name === 'control' && !screenEnabled);
     $('no-input').classList.toggle('hidden', !needs || inputEnabled);
     document.querySelectorAll('.needs-input').forEach((e) => e.classList.toggle('hidden', !inputEnabled));
-    $('full-only').classList.toggle('hidden', inputEnabled);
-    $('screen-on').classList.toggle('hidden', !screenEnabled);
+    $('screen').classList.toggle('hidden', !screenEnabled);
+    $('full-row').classList.toggle('hidden', !screenEnabled);
     $('no-screen').classList.toggle('hidden', screenEnabled);
-    if (name === 'screen' && screenEnabled) startScreen(); else stopScreen();
+    // Con la pantalla a la vista, el touchpad es más bajo para que quepan los dos.
+    $('pad').classList.toggle('short', screenEnabled);
+    if (name === 'control' && screenEnabled) startScreen(); else stopScreen();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
@@ -490,8 +480,6 @@
 
   $('left').addEventListener('click', () => send({ t: 'click', b: 'left' }));
   $('right').addEventListener('click', () => send({ t: 'click', b: 'right' }));
-  $('s-left').addEventListener('click', () => send({ t: 'click', b: 'left' }));
-  $('s-right').addEventListener('click', () => send({ t: 'click', b: 'right' }));
   let holding = false;
   $('hold').addEventListener('click', () => {
     holding = !holding;
@@ -549,7 +537,7 @@
   }
   function stopScreen() { streaming = false; }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopScreen(); else if (tab === 'screen' && screenEnabled) startScreen();
+    if (document.hidden) stopScreen(); else if (tab === 'control' && screenEnabled) startScreen();
   });
   async function fullScreen() {
     try {
@@ -558,7 +546,6 @@
     } catch (e) {}
   }
   $('s-full').addEventListener('click', fullScreen);
-  $('s-full2').addEventListener('click', fullScreen);
   $('exit-full').addEventListener('click', () => document.exitFullscreen().catch(() => {}));
 
   refresh();
