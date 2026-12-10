@@ -28,6 +28,15 @@ public final class Pairing {
         return "https://" + alt + ":" + u.getPort() + "/?" + u.getRawQuery();
     }
 
+    /** Direcciones a probar, en orden: la de casa y luego la de Tailscale. */
+    public java.util.List<String> candidates() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add(url);
+        String a = altUrl();
+        if (a != null) out.add(a);
+        return out;
+    }
+
     /** ¿Es una dirección de este PC (en casa o por Tailscale)? */
     public boolean isOurs(String other) {
         try {

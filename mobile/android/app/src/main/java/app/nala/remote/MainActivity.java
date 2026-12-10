@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
     private WebView web;
     /** Ya se probó por Tailscale tras fallar la dirección de casa. */
     private boolean triedAlt;
+    /** Cada intento de conexión; uno viejo que termina tarde no abre nada. */
+    private int connectAttempt;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -98,9 +100,50 @@ public class MainActivity extends Activity {
         setContentView(col);
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
+    /**
+     * Busca qué dirección del PC responde (casa o Tailscale) y abre esa. Una IP de casa
+     * vista desde los datos móviles no contesta ni rechaza: sin esta comprobación el
+     * WebView se queda en negro más de un minuto antes de rendirse.
+     */
     private void showRemote() {
-        triedAlt = false;
+        destroyWeb();
+        LinearLayout col = column();
+        col.addView(logo());
+        col.addView(text("Conectando con tu PC…", 18, TEXT, true));
+        setContentView(col);
+        final Pairing p = pairing;
+        final int attempt = ++connectAttempt;
+        new Thread(() -> {
+            String found = null;
+            for (String candidate : p.candidates()) {
+                if (reachable(candidate, 2500)) {
+                    found = candidate;
+                    break;
+                }
+            }
+            // Si ninguna responde, se carga la de casa para que el WebView muestre el error.
+            final String target = found != null ? found : p.url;
+            final boolean onAlt = found != null && !found.equals(p.url);
+            runOnUiThread(() -> {
+                if (attempt == connectAttempt && !isFinishing()) openWeb(target, onAlt);
+            });
+        }).start();
+    }
+
+    /** ¿Acepta conexiones el PC en esa dirección? Solo abre y cierra el socket TCP. */
+    private static boolean reachable(String url, int timeoutMs) {
+        try (java.net.Socket sock = new java.net.Socket()) {
+            java.net.URI u = java.net.URI.create(url);
+            sock.connect(new java.net.InetSocketAddress(u.getHost(), u.getPort()), timeoutMs);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openWeb(String target, boolean onAlt) {
+        triedAlt = onAlt;
         destroyWeb();
         web = new WebView(this);
         web.setBackgroundColor(INK);
@@ -116,7 +159,7 @@ public class MainActivity extends Activity {
         // Sin esto, los confirm() y alert() de la página (p. ej. al apagar el PC) no se ven.
         web.setWebChromeClient(new WebChromeClient());
         setContentView(web);
-        web.loadUrl(pairing.url);
+        web.loadUrl(target);
     }
 
     private final class Client extends WebViewClient {

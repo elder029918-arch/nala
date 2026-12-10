@@ -42,6 +42,13 @@ public class PairingTest {
     }
 
     @Test
+    public void triesHomeFirstThenTailscale() {
+        Pairing p = Pairing.parse("https://192.168.1.20:47470/?t=abc&fp=" + FP + "&alt=100.101.102.103");
+        assertEquals(java.util.Arrays.asList("https://192.168.1.20:47470/?t=abc", "https://100.101.102.103:47470/?t=abc"), p.candidates());
+        assertEquals(java.util.Arrays.asList("https://192.168.1.20:47470/?t=abc"), Pairing.parse("https://192.168.1.20:47470/?t=abc&fp=" + FP).candidates());
+    }
+
+    @Test
     public void fingerprintIsSha256Hex() {
         assertEquals(FP, Pairing.sha256Hex("abc".getBytes()));
         assertTrue(Pairing.matches(FP.toUpperCase(), "abc".getBytes()));
