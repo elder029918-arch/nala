@@ -73,7 +73,11 @@ pub struct MascotSettings {
     pub nala_reactions: bool,
     /// La perrita acostada dentro del notch cerrado.
     pub in_notch: bool,
+    /// Qué mascota vive en el notch: puppy, cat, parrot o robot.
+    pub kind: String,
 }
+
+pub const PET_KINDS: [&str; 4] = ["puppy", "cat", "parrot", "robot"];
 
 impl Default for MascotSettings {
     fn default() -> Self {
@@ -87,6 +91,7 @@ impl Default for MascotSettings {
             battery_reactions: true,
             nala_reactions: true,
             in_notch: true,
+            kind: "puppy".into(),
         }
     }
 }
@@ -540,6 +545,9 @@ pub fn sanitize(mut s: Settings) -> Settings {
         .take(MAX_VOICE_FIXES)
         .collect();
     s.mascot.idle_minutes = s.mascot.idle_minutes.clamp(1, 10);
+    if !PET_KINDS.contains(&s.mascot.kind.as_str()) {
+        s.mascot.kind = "puppy".into();
+    }
     s.animation_speed = if s.animation_speed.is_finite() {
         s.animation_speed.clamp(0.5, 2.0)
     } else {
@@ -840,6 +848,22 @@ mod tests {
         fs::write(d.path().join("settings.json"), "\u{feff}{\"userName\":\"Ana\"}").unwrap();
         assert_eq!(load_from(d.path()).user_name, "Ana");
         assert!(!d.path().join("settings.json.bak").exists());
+    }
+
+    #[test]
+    fn the_pet_defaults_to_the_puppy_and_unknown_pets_fall_back_to_it() {
+        assert_eq!(MascotSettings::default().kind, "puppy");
+        for ok in ["puppy", "cat", "parrot", "robot"] {
+            let mut s = Settings::default();
+            s.mascot.kind = ok.into();
+            assert_eq!(sanitize(s).mascot.kind, ok);
+        }
+        let mut s = Settings::default();
+        s.mascot.kind = "dragón".into();
+        assert_eq!(sanitize(s).mascot.kind, "puppy");
+        // Ajustes guardados antes de existir el campo: la perrita de siempre.
+        let old: MascotSettings = serde_json::from_str(r#"{"enabled":true}"#).unwrap();
+        assert_eq!(old.kind, "puppy");
     }
 
     #[test]

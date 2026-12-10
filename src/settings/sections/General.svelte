@@ -26,7 +26,7 @@
 <Row label="Notch mínimo" hint="Sin nada sonando se esconde y solo aparece con avisos, la batería o la música">
   <input type="checkbox" bind:checked={form.s.minimalNotch} onchange={save} />
 </Row>
-<Row label="Mascota de Nala" hint="Una cachorrita golden que vive en el notch">
+<Row label="Mascota de Nala" hint="Vive dentro del notch; elige cuál en Mascota">
   <input type="checkbox" bind:checked={form.s.mascot.enabled} onchange={save} />
 </Row>
 <Row label="Fecha y hora" hint="El reloj junto al anillo de estado">

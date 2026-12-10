@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import Notch from './notch/Notch.svelte';
-  import Mascot from './mascot/Mascot.svelte';
   import { initSettingsStore } from './lib/settings';
   import { initPowerStore } from './lib/power';
   import { initMediaStore } from './lib/media';
@@ -47,11 +46,8 @@
   });
 </script>
 
-<Notch {glassMode}>
-  {#snippet below()}
-    <Mascot />
-  {/snippet}
-</Notch>
+<!-- La perrita vive solo dentro del notch (PupNap); ya no sale debajo de él. -->
+<Notch {glassMode} />
 
 <style>
   :global(html), :global(body) {

@@ -37,7 +37,7 @@
   import { hitArea } from './hitRect';
   import Glyph from '../lib/Glyph.svelte';
   import { PAGE_ACCENT, PAGE_META } from '../pages/meta';
-  import PupNap from '../mascot/PupNap.svelte';
+  import NotchPet from '../mascot/NotchPet.svelte';
   import { notchPup } from '../mascot/notchPup';
   import { away, initPresence } from '../lib/presence';
 
@@ -265,7 +265,7 @@
             {#if $media.art}<img class="mini-art" src={$media.art} alt="" style:width="{20 * scale}px" style:height="{20 * scale}px" />{/if}
             <span class="eq" class:paused={!$media.playing}><i></i><i></i><i></i></span>
           {/if}
-          {#if nap}<PupNap state={nap} height={20 * scale} />{/if}
+          {#if nap}<NotchPet kind={$settings.mascot.kind} state={nap} height={20 * scale} />{/if}
           {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
           {#if $ring && mode !== 'minimal'}
             <StatusRing value={$ring.value} charging={$ring.charging} fixed={$ring.color} size={14 * scale} />

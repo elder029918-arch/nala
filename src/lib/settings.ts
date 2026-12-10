@@ -1,3 +1,4 @@
+import type { PetKind } from '../mascot/pets';
 // Espejo en TypeScript de src-tauri/src/settings.rs (mismos nombres en camelCase y mismos valores).
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -27,6 +28,8 @@ export interface MascotSettings {
   nalaReactions: boolean;
   /** La perrita acostada dentro del notch cerrado (se duerme cuando no usas el PC). */
   inNotch: boolean;
+  /** Qué mascota vive en el notch. */
+  kind: PetKind;
 }
 
 export interface PageEntry {
@@ -182,6 +185,7 @@ export const defaultMascotSettings: MascotSettings = {
   batteryReactions: true,
   nalaReactions: true,
   inNotch: true,
+  kind: 'puppy',
 };
 
 export const defaultMusicSettings: MusicSettings = {
