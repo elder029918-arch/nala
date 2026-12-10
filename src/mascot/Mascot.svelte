@@ -4,7 +4,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { initial, step, type IdleAnim, type MascotEvent, type MascotState, type VoiceStateName } from './machine';
-  import { mascotVisible, mascotReacting } from './visible';
+  import { mascotVisible, mascotReacting, idleGesture } from './visible';
   import { settings, SIZE_SCALE } from '../lib/settings';
   import { media } from '../lib/media';
   import type { PowerPayload } from '../lib/power';
@@ -62,15 +62,19 @@
       dispatch({ kind: 'start' });
       invoke<boolean>('get_presence').then((away) => away && dispatch({ kind: 'away' })).catch(() => {});
     }, 600);
-    // Mientras se ve sin hacer nada, de vez en cuando bosteza, se rasca u olfatea.
+    // De vez en cuando bosteza, se rasca u olfatea; con el notch oculto, se asoma para hacerlo.
     let idleTimer: ReturnType<typeof setTimeout>;
+    const gesture = () => idleGesture({
+      enabled: get(settings).mascot.enabled, fullscreen, pose, visible, hideWhenIdle: get(settings).hideWhenIdle,
+    });
     const scheduleIdle = () => {
+      const g = gesture();
       idleTimer = setTimeout(() => {
-        if (visible && pose !== 'sleep') {
+        if (gesture().allowed) {
           dispatch({ kind: 'idle', which: IDLE_ANIMS[Math.floor(Math.random() * IDLE_ANIMS.length)] });
         }
         scheduleIdle();
-      }, 20_000 + Math.random() * 25_000);
+      }, g.minMs + Math.random() * g.spreadMs);
     };
     scheduleIdle();
     return () => {

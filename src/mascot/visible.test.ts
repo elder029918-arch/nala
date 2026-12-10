@@ -18,3 +18,15 @@ test('se ve mientras escucha o piensa', () => {
   const s = { ...initial(), activity: 'listening' as const };
   expect(mascotVisible(s, true)).toBe(true);
 });
+
+import { idleGesture } from './visible';
+
+test('con el notch oculto se asoma de vez en cuando, con menos frecuencia', () => {
+  const base = { enabled: true, fullscreen: false, pose: 'hidden', visible: false, hideWhenIdle: true };
+  expect(idleGesture(base)).toEqual({ allowed: true, minMs: 60_000, spreadMs: 90_000 });
+  expect(idleGesture({ ...base, hideWhenIdle: false, visible: true })).toEqual({ allowed: true, minMs: 20_000, spreadMs: 25_000 });
+  expect(idleGesture({ ...base, hideWhenIdle: false, visible: false }).allowed).toBe(false);
+  expect(idleGesture({ ...base, pose: 'sleep' }).allowed).toBe(false);
+  expect(idleGesture({ ...base, fullscreen: true }).allowed).toBe(false);
+  expect(idleGesture({ ...base, enabled: false }).allowed).toBe(false);
+});

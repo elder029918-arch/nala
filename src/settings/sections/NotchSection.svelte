@@ -33,17 +33,6 @@
 </script>
 
 <h2>Notch</h2>
-<Row label="Tamaño">
-  <select bind:value={form.s.notchSize} onchange={save}>
-    <option value="small">Pequeño</option>
-    <option value="medium">Mediano</option>
-    <option value="large">Grande</option>
-    <option value="extraLarge">Extra grande</option>
-  </select>
-</Row>
-<Row label="Notch mínimo" hint="Una píldora más pequeña cuando no suena nada">
-  <input type="checkbox" bind:checked={form.s.minimalNotch} onchange={save} />
-</Row>
 <Row label="Posición">
   <select bind:value={form.s.attach} onchange={save}>
     <option value="joined">Pegado al borde superior</option>
@@ -63,9 +52,6 @@
       {/each}
     </div>
   {/if}
-</Row>
-<Row label="Ocultar en pantalla completa" hint="Juegos, vídeos y presentaciones">
-  <input type="checkbox" bind:checked={form.s.hideInFullscreen} onchange={save} />
 </Row>
 <Row label="Ocultar el notch cuando no lo uso" hint="Se despliega al pasar el ratón por el borde de arriba; la música, la mascota y los avisos se siguen viendo">
   <input type="checkbox" bind:checked={form.s.hideWhenIdle} onchange={save} />
