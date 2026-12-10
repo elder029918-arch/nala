@@ -21,6 +21,8 @@
   import AboutSection from './sections/AboutSection.svelte';
   import NotifySection from './sections/NotifySection.svelte';
   import { form, loadForm } from './controls.svelte';
+  import { invoke } from '@tauri-apps/api/core';
+  import nalaIcon from './nala-icon.png';
 
   import { filterSections, rowLabels } from './search';
   import { PAGE_ACCENT } from '../pages/meta';
@@ -59,11 +61,13 @@
   let active = $state(sections.some((s) => s.id === fromHash()) ? fromHash() : 'general');
   let Current = $derived(sections.find((s) => s.id === active)!.component);
   let ready = $state(false);
+  let version = $state('');
 
   onMount(async () => {
     listen<string>('nala://settings-section', (e) => {
       if (sections.some((s) => s.id === e.payload)) active = e.payload;
     });
+    invoke<{ current: string }>('updates_status').then((st) => (version = st.current)).catch(() => {});
     await loadForm().catch(() => {});
     ready = true;
   });
@@ -71,7 +75,10 @@
 
 <div class="layout">
   <nav>
-    <div class="brand">Nala</div>
+    <button class="brand" onclick={() => (active = 'about')}>
+      <img src={nalaIcon} alt="" />
+      <span><b>Nala</b><small>{version ? `Versión ${version}` : 'Tu cachorrita del notch'}</small></span>
+    </button>
     <input class="search" type="search" placeholder="🔍 Buscar ajuste" bind:value={query} />
     {#snippet item(s: (typeof sections)[number])}
       <button class:active={active === s.id} onclick={() => (active = s.id)}>
@@ -90,45 +97,65 @@
 </div>
 
 <style>
-  :global(html), :global(body) { margin: 0; height: 100%; background: #0b0b0d; color: #eee; font-family: 'Segoe UI Variable', 'Segoe UI', sans-serif; }
+  /* Estilo tipo macOS: grises cálidos, barra lateral en panel y tarjetas agrupadas. */
+  :global(html), :global(body) {
+    margin: 0; height: 100%; background: #1e1f23; color: #ececf1;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', -apple-system, sans-serif; font-size: 14px;
+  }
   /* Cada sección trae su propio h2; el título grande ya lo pone la ventana. */
   main > :global(h2:first-of-type) { display: none; }
-  :global(h2), :global(h3) { margin: 18px 2px 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.5; }
-  :global(input[type='text']), :global(input[type='number']), :global(input[type='search']), :global(select) {
-    background: #1c1c1f; color: #fff; border: 1px solid #2c2c30; border-radius: 8px; padding: 6px 10px; font: inherit;
+  /* Títulos de grupo: en minúscula, discretos, encima de cada tarjeta. */
+  :global(h2), :global(h3) { margin: 22px 4px 8px; font-size: 13px; font-weight: 600; color: #9b9ca6; letter-spacing: 0; text-transform: none; opacity: 1; }
+  :global(input[type='text']), :global(input[type='number']), :global(input[type='search']), :global(input[type='url']), :global(input[type='password']), :global(select), :global(textarea) {
+    background: #34353b; color: #fff; border: 1px solid #44454c; border-radius: 8px; padding: 6px 10px; font: inherit; outline: none;
   }
+  :global(input:focus-visible), :global(select:focus-visible), :global(textarea:focus-visible) { border-color: #0a84ff; box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.3); }
   :global(input[type='number']) { width: 64px; }
   :global(button) { font: inherit; }
   /* Solo botones sin estilo propio (Svelte pone una clase a los que lo tienen). */
-  :global(main button:not([class])) { background: #1c1c1f; color: #fff; border: 1px solid #2c2c30; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-  :global(main button:not([class]):hover:not(:disabled)) { background: #2c2c30; }
-  /* Interruptor tipo píldora (todas las casillas de Ajustes). */
+  :global(main button:not([class])) { background: #3a3b42; color: #fff; border: 0; border-radius: 8px; padding: 6px 14px; cursor: pointer; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.12); }
+  :global(main button:not([class]):hover:not(:disabled)) { background: #46474f; }
+  :global(input[type='range']) { accent-color: #0a84ff; }
+  /* Interruptor estilo macOS (todas las casillas de Ajustes). */
   :global(input[type='checkbox']) {
-    appearance: none; position: relative; width: 34px; height: 20px; margin: 0; border-radius: 10px;
-    background: #3a3a3d; cursor: pointer; transition: background 0.2s ease; flex-shrink: 0;
+    appearance: none; position: relative; width: 44px; height: 26px; margin: 0; border-radius: 13px;
+    background: #4a4b52; cursor: pointer; transition: background 0.2s ease; flex-shrink: 0;
   }
   :global(input[type='checkbox'])::after {
-    content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
-    background: #fff; transition: transform 0.2s ease; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    content: ''; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; transition: transform 0.22s cubic-bezier(0.3, 1.3, 0.5, 1); box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
   }
-  :global(input[type='checkbox']:checked) { background: #30d158; }
-  :global(input[type='checkbox']:checked)::after { transform: translateX(14px); }
+  :global(input[type='checkbox']:checked) { background: #34c759; }
+  :global(input[type='checkbox']:checked)::after { transform: translateX(18px); }
   :global(input[type='checkbox']:focus-visible) { outline: 2px solid #0a84ff; outline-offset: 2px; }
-  /* Filas seguidas = una tarjeta. */
-  main :global(.row) { background: #161618; padding: 11px 14px; border-bottom: 1px solid #222; }
+  /* Filas seguidas = una tarjeta, con separadores finos que no llegan al borde izquierdo. */
+  main :global(.row) { position: relative; background: #2a2b30; padding: 12px 16px; border-bottom: 0; }
+  main :global(.row:has(+ .row))::after { content: ''; position: absolute; left: 16px; right: 0; bottom: 0; height: 1px; background: #3a3b41; }
   main :global(:not(.row) + .row), main :global(.row:first-child) { border-radius: 12px 12px 0 0; }
-  main :global(.row:not(:has(+ .row))) { border-radius: 0 0 12px 12px; border-bottom: 0; margin-bottom: 6px; }
+  main :global(.row:not(:has(+ .row))) { border-radius: 0 0 12px 12px; margin-bottom: 6px; }
   main :global(:not(.row) + .row:not(:has(+ .row))) { border-radius: 12px; }
-  .layout { display: flex; height: 100vh; }
-  nav { width: 210px; background: #000; padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; box-sizing: border-box; }
-  .brand { font-weight: 700; font-size: 18px; margin: 0 8px 12px; }
+  .layout { display: flex; height: 100vh; padding: 10px; box-sizing: border-box; gap: 10px; }
+  nav {
+    width: 220px; background: #26272c; border-radius: 14px; padding: 12px 8px; display: flex; flex-direction: column; gap: 1px;
+    overflow-y: auto; box-sizing: border-box; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); scrollbar-width: thin; scrollbar-color: #44454c transparent;
+  }
+  .brand {
+    display: flex !important; align-items: center; gap: 10px; margin: 0 0 10px; padding: 10px !important;
+    background: #31323a !important; border-radius: 12px !important; color: #fff !important;
+  }
+  .brand img { width: 38px; height: 38px; border-radius: 9px; }
+  .brand span { display: flex; flex-direction: column; line-height: 1.25; }
+  .brand b { font-size: 15px; }
+  .brand small { font-size: 12px; color: #c9a86a; }
   .search { margin: 0 2px 10px; padding: 7px 10px; }
-  nav button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: #ccc; padding: 6px 8px; border-radius: 9px; cursor: pointer; }
-  nav button.active, nav button:hover { background: #1c1c1f; color: #fff; }
-  .sq { width: 24px; height: 24px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
-  hr { border: 0; border-top: 1px solid #222; margin: 8px 6px; width: calc(100% - 12px); }
+  nav button { display: flex; align-items: center; gap: 10px; text-align: left; background: none; border: 0; color: #d6d6dc; padding: 6px 8px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  nav button:hover { background: #303138; }
+  nav button.active { background: #3a3b44; color: #fff; }
+  .sq { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25); }
+  hr { border: 0; border-top: 1px solid #36373d; margin: 8px 6px; width: calc(100% - 12px); }
   .none { font-size: 12px; opacity: 0.5; margin: 6px 10px; }
-  main { flex: 1; padding: 22px 28px; overflow-y: auto; }
-  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  main { flex: 1; padding: 14px 22px 22px; overflow-y: auto; }
+  main > :global(*) { max-width: 640px; }
+  h1 { margin: 0 0 4px; font-size: 24px; font-weight: 700; letter-spacing: -0.01em; }
   .error { color: #ff453a; }
 </style>

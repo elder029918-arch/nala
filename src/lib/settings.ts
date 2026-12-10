@@ -25,6 +25,8 @@ export interface MascotSettings {
   batteryReactions: boolean;
   /** Reacciona a la voz, el chat, los archivos soltados y la música. */
   nalaReactions: boolean;
+  /** La perrita acostada dentro del notch cerrado (se duerme cuando no usas el PC). */
+  inNotch: boolean;
 }
 
 export interface PageEntry {
@@ -179,6 +181,7 @@ export const defaultMascotSettings: MascotSettings = {
   sleepWhenLongAway: true,
   batteryReactions: true,
   nalaReactions: true,
+  inNotch: true,
 };
 
 export const defaultMusicSettings: MusicSettings = {

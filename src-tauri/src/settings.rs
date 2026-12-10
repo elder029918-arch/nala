@@ -69,6 +69,8 @@ pub struct MascotSettings {
     pub battery_reactions: bool,
     /// Reacciona a la voz, el chat, los archivos soltados y la música.
     pub nala_reactions: bool,
+    /// La perrita acostada dentro del notch cerrado.
+    pub in_notch: bool,
 }
 
 impl Default for MascotSettings {
@@ -82,6 +84,7 @@ impl Default for MascotSettings {
             sleep_when_long_away: true,
             battery_reactions: true,
             nala_reactions: true,
+            in_notch: true,
         }
     }
 }

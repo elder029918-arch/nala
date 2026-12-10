@@ -36,6 +36,9 @@
   import { mascotReacting } from '../mascot/visible';
   import { hitArea } from './hitRect';
   import { PAGE_ACCENT } from '../pages/meta';
+  import PupNap from '../mascot/PupNap.svelte';
+  import { notchPup } from '../mascot/notchPup';
+  import { away, initPresence } from '../lib/presence';
 
   // Medidas base (escala 1.0) de la píldora.
   const CLOSED = { w: 200, h: 34, r: 17 };
@@ -85,6 +88,8 @@
   );
   const SHAPES = { minimal: MINIMAL, clock: CLOSED, music: MUSIC, lyric: LYRIC };
   let toast = $derived($toasts[$toasts.length - 1]);
+  initPresence();
+  let nap = $derived(notchPup({ enabled: $settings.mascot.enabled, inNotch: $settings.mascot.inNotch, away: $away, mode }));
   let talking = $derived($voice.state !== 'idle');
   let hidden = $derived(
     notchHidden({ hideWhenIdle: $settings.hideWhenIdle, open, mode, toast: !!toast, ocr: !!$ocr, mascotReacting: $mascotReacting, voice: talking }),
@@ -251,6 +256,7 @@
             {#if $media.art}<img class="mini-art" src={$media.art} alt="" style:width="{20 * scale}px" style:height="{20 * scale}px" />{/if}
             <span class="eq" class:paused={!$media.playing}><i></i><i></i><i></i></span>
           {/if}
+          {#if nap}<PupNap state={nap} height={20 * scale} />{/if}
           {#if $settings.showClock}<span>{formatTime($now)}</span>{/if}
           {#if $ring && mode !== 'minimal'}
             <StatusRing value={$ring.value} charging={$ring.charging} fixed={$ring.color} size={14 * scale} />

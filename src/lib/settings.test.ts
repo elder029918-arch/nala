@@ -39,3 +39,7 @@ it('fase 8: ajustes v2, negro por defecto y ocultar apagado', () => {
   expect(defaultSettings.glass).toBe(false);
   expect(defaultSettings.hideWhenIdle).toBe(false);
 });
+
+test('la perrita vive en el notch por defecto', () => {
+  expect(defaultSettings.mascot.inNotch).toBe(true);
+});
