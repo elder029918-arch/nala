@@ -5,6 +5,7 @@
   import type { NotchSize } from '../../lib/settings';
 
   const SIZES: { value: NotchSize; label: string }[] = [
+    { value: 'auto', label: 'Auto' },
     { value: 'small', label: '100 %' },
     { value: 'medium', label: '115 %' },
     { value: 'large', label: '130 %' },
@@ -22,7 +23,7 @@
 <Row label="Tamaño" hint="Qué tan grande se ve el notch" stack>
   <Segmented label="Tamaño del notch" options={SIZES} bind:value={form.s.notchSize} onchange={save} />
 </Row>
-<Row label="Notch mínimo" hint="Una píldora más pequeña cuando no suena nada">
+<Row label="Notch mínimo" hint="Sin nada sonando se esconde y solo aparece con avisos, la batería o la música">
   <input type="checkbox" bind:checked={form.s.minimalNotch} onchange={save} />
 </Row>
 <Row label="Mascota de Nala" hint="Una cachorrita golden que vive en el notch">

@@ -3,7 +3,7 @@
   import StatusRing from './StatusRing.svelte';
   import { ring } from './ringStore';
   import { nextOpen, OPEN_DELAY_MS, CLOSE_DELAY_MS, type OpenEvent } from './openState';
-  import { settings, SIZE_SCALE } from '../lib/settings';
+  import { settings, notchScale } from '../lib/settings';
   import { power } from '../lib/power';
   import { now, formatTime } from '../lib/clock';
   import { pages } from '../pages/registry';
@@ -75,7 +75,7 @@
     if (r.step !== 0) pageIndex = stepPage(pageIndex, allPages.length, r.step);
   }
 
-  let scale = $derived(SIZE_SCALE[$settings.notchSize]);
+  let scale = $derived(notchScale($settings.notchSize, window.screen.width));
   let durationMs = $derived(BASE_DURATION_MS / $settings.animationSpeed);
   let mode = $derived(
     compactMode({

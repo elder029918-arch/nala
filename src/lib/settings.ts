@@ -3,7 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { writable } from 'svelte/store';
 
-export type NotchSize = 'small' | 'medium' | 'large' | 'extraLarge';
+export type NotchSize = 'auto' | 'small' | 'medium' | 'large' | 'extraLarge';
 export type Attach = 'joined' | 'floating';
 export type OpenOn = 'hover' | 'click';
 export type Ring = 'battery' | 'water' | 'tasks' | 'none';
@@ -248,7 +248,15 @@ export const defaultSettings: Settings = {
   remote: { enabled: false, token: '', input: false, screen: false },
 };
 
-export const SIZE_SCALE: Record<NotchSize, number> = {
+/** Escala del notch; «auto» se ajusta al ancho de la pantalla (en píxeles lógicos). */
+export function notchScale(size: NotchSize, screenWidth: number): number {
+  if (size !== 'auto') return SIZE_SCALE[size];
+  if (screenWidth < 1700) return 0.9;
+  if (screenWidth < 2300) return 1;
+  return 1.15;
+}
+
+export const SIZE_SCALE: Record<Exclude<NotchSize, 'auto'>, number> = {
   small: 1.0,
   medium: 1.15,
   large: 1.3,

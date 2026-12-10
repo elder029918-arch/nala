@@ -13,6 +13,8 @@ const DEFAULT_TINT: &str = "#1a1a2e";
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
 pub enum NotchSize {
+    /// Se ajusta al ancho de la pantalla (lo calcula el notch).
+    Auto,
     Small,
     #[default]
     Medium,
@@ -23,7 +25,7 @@ pub enum NotchSize {
 impl NotchSize {
     pub fn scale(&self) -> f64 {
         match self {
-            NotchSize::Small => 1.0,
+            NotchSize::Auto | NotchSize::Small => 1.0,
             NotchSize::Medium => 1.15,
             NotchSize::Large => 1.30,
             NotchSize::ExtraLarge => 1.50,

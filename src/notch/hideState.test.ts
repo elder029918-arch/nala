@@ -12,6 +12,11 @@ describe('notch oculto', () => {
     const cases: Partial<typeof base>[] = [{ mode: 'music' as never }, { mode: 'lyric' as never }, { toast: true }, { ocr: true }, { open: true }, { mascotReacting: true }];
     for (const o of cases) expect(notchHidden({ ...base, ...o }), JSON.stringify(o)).toBe(false);
   });
+  it('el notch mínimo se esconde sin nada que enseñar, aunque no esté «ocultar cuando no lo uso»', () => {
+    expect(notchHidden({ ...base, hideWhenIdle: false, mode: 'minimal' })).toBe(true);
+    expect(notchHidden({ ...base, hideWhenIdle: false, mode: 'minimal', toast: true })).toBe(false);
+    expect(notchHidden({ ...base, hideWhenIdle: false, mode: 'clock' })).toBe(false);
+  });
   it('hablar con Nala muestra el notch', () => {
     expect(notchHidden({ ...base, voice: true })).toBe(false);
   });

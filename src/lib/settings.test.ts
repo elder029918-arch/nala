@@ -43,3 +43,12 @@ it('fase 8: ajustes v2, negro por defecto y ocultar apagado', () => {
 test('la perrita vive en el notch por defecto', () => {
   expect(defaultSettings.mascot.inNotch).toBe(true);
 });
+
+import { notchScale } from './settings';
+
+test('tamaño automático según el ancho de la pantalla', () => {
+  expect(notchScale('auto', 1536)).toBe(0.9);
+  expect(notchScale('auto', 1920)).toBe(1);
+  expect(notchScale('auto', 2560)).toBe(1.15);
+  expect(notchScale('large', 1536)).toBe(1.3);
+});

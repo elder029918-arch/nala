@@ -6,6 +6,7 @@ export const CHANGELOG: Record<string, string[]> = {
   '0.4.0': ['Estantería: arrastra archivos al notch', 'Historial del portapapeles', 'OCR con Ctrl + Alt + T'],
   '0.5.0': ['Pregúntale a Nala con Ctrl + Alt + Space', 'Matemática y divisas en el chat', 'Traducción con Tab'],
   '0.6.0': ['Clima de tu ciudad', 'Horas de oración calculadas en tu PC', 'Página de widgets: reloj mundial, luna, cuenta atrás y más'],
+  '0.9.4': ['Tamaño «Auto» del notch, según tu pantalla', 'El notch mínimo se esconde y aparece con avisos, la batería o la música', 'La ventana de Ajustes lleva el icono de la cachorrita'],
   '0.9.3': ['Nala tiene icono: una cachorrita golden', 'La perrita se acuesta en el notch y se duerme cuando no usas el PC', 'Ajustes con un estilo nuevo, tipo Mac', 'Con el notch oculto, la perrita se asoma de vez en cuando'],
   '0.9.2': ['Mira la pantalla del PC en el móvil y mueve el mouse en la misma pestaña', 'La música va a YouTube Music (tu app de Brave)', 'Página del móvil renovada, con la canción, el volumen y la batería del PC', 'Nala te avisa en el PC cuando el móvil está viendo la pantalla'],
   '0.9.1': ['Nala te contesta en voz alta y cierra apps', 'Entiende el acento costeño y se entrena con tu voz', 'Tus ajustes ya no se pierden al actualizar', 'La mascota es un perrito golden'],

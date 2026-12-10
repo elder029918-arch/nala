@@ -29,12 +29,19 @@ pub fn open_settings_at(app: &AppHandle, section: Option<String>) {
             Some(sec) => format!("settings.html#{sec}"),
             None => "settings.html".into(),
         };
-        let _ = WebviewWindowBuilder::new(&app, SETTINGS_LABEL, WebviewUrl::App(url.into()))
-            .title("Nala · Ajustes")
-            .inner_size(720.0, 560.0)
-            .min_inner_size(560.0, 420.0)
-            .center()
-            .build();
+        let base = || {
+            WebviewWindowBuilder::new(&app, SETTINGS_LABEL, WebviewUrl::App(url.clone().into()))
+                .title("Nala · Ajustes")
+                .inner_size(720.0, 560.0)
+                .min_inner_size(560.0, 420.0)
+                .center()
+        };
+        // La cachorrita en la barra de título y en la barra de tareas.
+        let builder = match app.default_window_icon().cloned() {
+            Some(icon) => base().icon(icon).unwrap_or_else(|_| base()),
+            None => base(),
+        };
+        let _ = builder.build();
     });
 }
 

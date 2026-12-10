@@ -5,7 +5,7 @@
   import { listen } from '@tauri-apps/api/event';
   import { initial, step, type IdleAnim, type MascotEvent, type MascotState, type VoiceStateName } from './machine';
   import { mascotVisible, mascotReacting, idleGesture } from './visible';
-  import { settings, SIZE_SCALE } from '../lib/settings';
+  import { settings, notchScale } from '../lib/settings';
   import { media } from '../lib/media';
   import type { PowerPayload } from '../lib/power';
   import type { AiEvent } from '../features/chat/logic';
@@ -22,7 +22,7 @@
   let charging = $state(false);
   let timer: ReturnType<typeof setInterval> | undefined;
 
-  let scale = $derived(SIZE_SCALE[$settings.notchSize]);
+  let scale = $derived(notchScale($settings.notchSize, window.screen.width));
   let speed = $derived($settings.animationSpeed);
 
   function dispatch(ev: MascotEvent): void {
