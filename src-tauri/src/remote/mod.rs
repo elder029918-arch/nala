@@ -281,7 +281,7 @@ impl Backend for AppBackend {
     }
     fn apps(&self) -> Vec<String> {
         let names: Vec<String> = crate::assistant::actions::apps_index(false).into_iter().map(|a| a.name).collect();
-        favorite_apps(&names, 8)
+        phone_apps(&names, 8)
     }
     fn media(&self, action: &str) {
         crate::media::media_control(action.to_string());
@@ -438,8 +438,8 @@ pub fn remote_new_token(app: tauri::AppHandle) -> Result<RemoteInfo, String> {
 
 /// Apps para los botones del móvil: primero las conocidas, luego por orden alfabético.
 pub fn favorite_apps(names: &[String], n: usize) -> Vec<String> {
-    const POPULAR: [&str; 16] = [
-        "youtube music", "google chrome", "microsoft edge", "firefox", "whatsapp", "discord", "steam", "telegram",
+    const POPULAR: [&str; 18] = [
+        "youtube music", "claude", "whatsapp", "brave", "google chrome", "microsoft edge", "firefox", "discord", "steam", "telegram",
         "visual studio code", "word", "excel", "powerpoint", "outlook", "teams", "netflix", "obs studio",
     ];
     let rank = |name: &str| {
@@ -450,6 +450,13 @@ pub fn favorite_apps(names: &[String], n: usize) -> Vec<String> {
     sorted.sort_by(|a, b| rank(a).cmp(&rank(b)).then_with(|| a.to_lowercase().cmp(&b.to_lowercase())));
     sorted.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     sorted.into_iter().take(n).cloned().collect()
+}
+
+/// Botones «Abrir en el PC» del móvil: las favoritas, menos las que Elder no quiere ahí.
+pub fn phone_apps(names: &[String], n: usize) -> Vec<String> {
+    const HIDDEN: [&str; 2] = ["discord", "spotify"];
+    let shown: Vec<String> = names.iter().filter(|a| !HIDDEN.contains(&a.to_lowercase().as_str())).cloned().collect();
+    favorite_apps(&shown, n)
 }
 
 #[cfg(test)]
@@ -708,5 +715,11 @@ Connection: close
     fn favorites_prefer_popular_apps_then_alphabetical() {
         let names: Vec<String> = ["Zeta", "Spotify", "Alfa", "Google Chrome", "YouTube Music", "Beta"].iter().map(|s| s.to_string()).collect();
         assert_eq!(favorite_apps(&names, 3), vec!["YouTube Music", "Google Chrome", "Alfa"]);
+    }
+
+    #[test]
+    fn phone_buttons_lead_with_youtube_music_and_claude_without_discord_or_spotify() {
+        let names: Vec<String> = ["Discord", "Spotify", "WhatsApp", "Claude", "YouTube Music", "Brave", "Alfa"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(phone_apps(&names, 5), vec!["YouTube Music", "Claude", "WhatsApp", "Brave", "Alfa"]);
     }
 }
