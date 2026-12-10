@@ -3,104 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#000000">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<meta name="theme-color" content="#12141b">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'">
 <title>Nala</title>
 <style>
-  :root { color-scheme: dark; --accent: #bf5af2; }
+  :root {
+    color-scheme: dark;
+    --ink: #12141b;      /* fondo */
+    --surface: #1c1f29;  /* tarjetas */
+    --raised: #272b38;   /* botones */
+    --line: #2e3242;
+    --text: #f3efe6;
+    --muted: #9a9cab;
+    --fur: #f2b45a;      /* el pelaje del golden: acento */
+    --alert: #ff6b5e;
+    --ok: #7ed6a0;
+    --r: 18px;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior: none; }
-  body { margin: 0; min-height: 100vh; background: #000; color: #fff; font: 15px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; padding: max(14px, env(safe-area-inset-top)) 16px calc(86px + env(safe-area-inset-bottom)); }
-  h1 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 12px; }
-  .card { background: #111113; border-radius: 22px; padding: 16px; margin-bottom: 12px; }
-  .now { display: flex; gap: 14px; align-items: center; }
-  .art { width: 60px; height: 60px; border-radius: 14px; background: #1c1c1f; object-fit: cover; flex-shrink: 0; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--ink); color: var(--text);
+    font: 15px/1.45 "Segoe UI Variable Text", "Segoe UI", -apple-system, Roboto, sans-serif;
+    padding: max(12px, env(safe-area-inset-top)) 16px calc(92px + env(safe-area-inset-bottom));
+  }
+  button { font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: 14px; cursor: pointer; user-select: none; -webkit-user-select: none; transition: transform .12s, background .15s; }
+  button:active { transform: scale(.95); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--fur); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  .card { background: var(--surface); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  .label { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+
+  /* Barra de estado */
+  .status { display: flex; align-items: center; gap: 10px; margin: 2px 2px 14px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; letter-spacing: -.01em; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px #7ed6a022; }
+  .dot.off { background: var(--alert); box-shadow: 0 0 0 4px #ff6b5e22; }
+  .chips { margin-left: auto; display: flex; gap: 6px; }
+  .chip { font-size: 13px; color: var(--muted); background: var(--surface); padding: 5px 10px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+
+  /* Sonando: lo memorable de la página */
+  .now { position: relative; overflow: hidden; border-radius: 24px; padding: 18px; margin-bottom: 12px; background: var(--surface); isolation: isolate; }
+  .now .bg { position: absolute; inset: -40px; z-index: -1; background-size: cover; background-position: center; filter: blur(34px) saturate(1.6) brightness(.75); opacity: 0; transition: opacity .6s; }
+  .now.has-art .bg { opacity: 1; }
+  .track { display: flex; gap: 14px; align-items: center; }
+  .art { width: 76px; height: 76px; border-radius: 14px; background: var(--raised); object-fit: cover; flex-shrink: 0; box-shadow: 0 8px 24px #0006; }
+  .art:not([src]) { visibility: hidden; }
   .meta { min-width: 0; }
-  .title { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .artist { opacity: .6; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .controls { display: flex; justify-content: center; gap: 22px; margin-top: 14px; }
-  button { font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 999px; cursor: pointer; transition: transform .12s, background .12s; user-select: none; -webkit-user-select: none; }
-  button:active { transform: scale(.94); background: #2c2c2e; }
-  .ctl { width: 52px; height: 52px; font-size: 19px; }
-  .ctl.main { width: 62px; height: 62px; background: #fff; color: #000; }
-  label { display: block; font-size: 12px; opacity: .6; margin-bottom: 8px; }
-  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .title { font-weight: 700; font-size: 18px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .artist { color: #ffffffb0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 4px; border-radius: 2px; background: #ffffff2a; margin: 16px 0 4px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--text); border-radius: 2px; }
+  .times { display: flex; justify-content: space-between; font-size: 11px; color: #ffffffa0; font-variant-numeric: tabular-nums; }
+  .controls { display: flex; justify-content: center; align-items: center; gap: 26px; margin-top: 8px; }
+  .ctl { width: 54px; height: 54px; border-radius: 50%; font-size: 20px; background: #ffffff1c; }
+  .ctl.main { width: 68px; height: 68px; font-size: 24px; background: var(--text); color: var(--ink); }
+  .vol { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: 18px; }
+  .vol output { font-size: 13px; width: 3ch; text-align: right; color: #ffffffb0; font-variant-numeric: tabular-nums; }
+  input[type=range] { flex: 1; width: 100%; accent-color: var(--fur); }
+
+  /* Hablar con Nala */
+  form { display: flex; gap: 8px; }
+  input[type=text], textarea { flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--raised); border: 0; border-radius: 14px; padding: 12px 14px; outline: none; resize: none; }
+  .go { padding: 0 18px; background: var(--fur); color: var(--ink); font-weight: 700; }
+  .mic { width: 48px; flex-shrink: 0; font-size: 19px; }
+  .mic.on { background: var(--alert); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .6; } }
+  .reply { font-size: 14px; margin-top: 10px; min-height: 1.4em; color: #ffffffd0; }
+  .reply.err { color: var(--alert); }
+  .reply:empty { display: none; }
+
   .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .grid.three { grid-template-columns: repeat(3, 1fr); }
   .grid.four { grid-template-columns: repeat(4, 1fr); }
-  .grid button { padding: 12px 8px; border-radius: 14px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  form { display: flex; gap: 8px; }
-  input[type=text], textarea { flex: 1; min-width: 0; font: inherit; color: #fff; background: #1c1c1f; border: 0; border-radius: 14px; padding: 12px 14px; outline: none; resize: none; }
-  input[type=text]:focus, textarea:focus { box-shadow: 0 0 0 2px var(--accent); }
-  .go { padding: 0 18px; border-radius: 14px; background: var(--accent); font-weight: 700; }
-  .mic { width: 48px; flex-shrink: 0; border-radius: 14px; font-size: 20px; }
-  .mic.on { background: #ff453a; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: .6; } }
-  .reply { font-size: 13px; margin-top: 10px; min-height: 1.4em; opacity: .85; }
-  .reply.err { color: #ff453a; }
-  .msg { text-align: center; opacity: .6; padding: 40px 12px; }
-  .hidden { display: none !important; }
-  .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.92); backdrop-filter: blur(12px); border-top: 1px solid #1c1c1f; }
-  .tabs button { flex: 1; padding: 12px 0; border-radius: 14px; background: transparent; font-weight: 600; opacity: .6; }
-  .tabs button.sel { background: #1c1c1f; opacity: 1; color: var(--accent); }
-  .pad { height: 52vh; min-height: 260px; border-radius: 22px; background: #111113; border: 1px solid #1c1c1f; touch-action: none; display: flex; align-items: center; justify-content: center; color: #ffffff40; font-size: 13px; text-align: center; padding: 20px; user-select: none; -webkit-user-select: none; }
-  .pad.active { border-color: var(--accent); }
-  .buttons { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
-  .buttons button { padding: 18px 0; border-radius: 16px; font-weight: 600; }
-  .buttons button.on { background: var(--accent); }
-  .sens { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12px; opacity: .8; }
-  .sens input { flex: 1; }
+  .grid button { padding: 13px 8px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .grid button.danger { color: var(--alert); }
+
+  .msg { text-align: center; color: var(--muted); padding: 40px 12px; }
+  .msg b { color: var(--text); }
+
+  /* Pantalla */
+  .screen { position: relative; border-radius: 14px; overflow: hidden; background: #000; touch-action: none; line-height: 0; border: 1px solid var(--line); }
+  .screen img { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; pointer-events: none; }
+  .screen .wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .screen.active { border-color: var(--fur); }
+  .screen:fullscreen { border: 0; border-radius: 0; display: flex; align-items: center; justify-content: center; }
+  .screen:fullscreen img { width: auto; max-width: 100%; max-height: 100%; }
+  .screen .exit { display: none; position: absolute; top: 12px; right: 12px; line-height: 1; padding: 10px 14px; background: #000a; font-size: 13px; }
+  .screen:fullscreen .exit { display: block; }
+  .bar-row { display: flex; gap: 8px; margin-top: 10px; }
+  .bar-row button { flex: 1; padding: 14px 0; font-weight: 600; }
+  .bar-row button.on { background: var(--fur); color: var(--ink); }
+  .hint { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
+
+  /* Mouse */
+  .pad { height: 52vh; min-height: 260px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); touch-action: none; display: flex; align-items: center; justify-content: center; color: #ffffff40; font-size: 13px; text-align: center; padding: 20px; user-select: none; -webkit-user-select: none; }
+  .pad.active { border-color: var(--fur); }
+  .sens { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+  /* Pestañas */
+  .tabs { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 4px; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); background: #12141bf0; backdrop-filter: blur(14px); border-top: 1px solid var(--line); }
+  .tabs button { flex: 1; padding: 8px 0 7px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tabs button span { font-size: 19px; line-height: 1.2; filter: grayscale(1); opacity: .7; }
+  .tabs button.sel { color: var(--fur); background: var(--surface); }
+  .tabs button.sel span { filter: none; opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<h1>Nala · control</h1>
+<header class="status">
+  <div class="brand"><span class="dot" id="dot"></span>Nala</div>
+  <div class="chips">
+    <span class="chip hidden" id="battery"></span>
+  </div>
+</header>
+
 <div id="app">
   <!-- Inicio -->
   <section id="tab-home">
-    <div class="card">
-      <label for="say">Dile algo a Nala</label>
-      <form id="form">
-        <button type="button" class="mic" id="mic" aria-label="Hablar">🎤</button>
-        <input type="text" id="say" maxlength="500" placeholder="«abre YouTube», «bloquea el PC»…" autocomplete="off">
-        <button class="go">Ir</button>
-      </form>
-      <div class="reply" id="reply"></div>
-    </div>
-    <div class="card">
-      <div class="now">
+    <div class="now" id="now">
+      <div class="bg" id="art-bg"></div>
+      <div class="track">
         <img class="art" id="art" alt="">
-        <div class="meta"><div class="title" id="title">Nada sonando</div><div class="artist" id="artist"></div></div>
+        <div class="meta"><div class="title" id="title">Nada sonando</div><div class="artist" id="artist">Pon música en el PC y la verás aquí</div></div>
       </div>
+      <div class="bar" id="bar-wrap"><i id="bar"></i></div>
+      <div class="times" id="times"><span id="pos">0:00</span><span id="dur">0:00</span></div>
       <div class="controls">
         <button class="ctl" data-media="prev" aria-label="Anterior">⏮</button>
         <button class="ctl main" id="play" data-media="toggle" aria-label="Reproducir o pausar">▶</button>
         <button class="ctl" data-media="next" aria-label="Siguiente">⏭</button>
       </div>
+      <div class="vol"><span aria-hidden="true">🔈</span><input type="range" id="vol" min="0" max="100" step="2" value="50" aria-label="Volumen del PC"><output id="vol-out">50</output></div>
     </div>
+
     <div class="card">
-      <label for="vol">Volumen</label>
-      <input type="range" id="vol" min="0" max="100" step="5" value="50">
+      <p class="label"><label for="say">Dile algo a Nala</label></p>
+      <form id="form">
+        <button type="button" class="mic" id="mic" aria-label="Hablar">🎤</button>
+        <input type="text" id="say" maxlength="500" placeholder="«abre YouTube», «pon salsa»…" autocomplete="off">
+        <button class="go">Enviar</button>
+      </form>
+      <div class="reply" id="reply"></div>
     </div>
+
     <div class="card">
-      <label>Abrir</label>
+      <p class="label">Abrir en el PC</p>
       <div class="grid" id="apps"></div>
     </div>
+
     <div class="card">
-      <label>Equipo</label>
+      <p class="label">Equipo</p>
       <div class="grid four">
         <button data-say="bloquea el pc">Bloquear</button>
         <button data-say="muestra el escritorio">Escritorio</button>
         <button data-say="haz una captura de pantalla">Captura</button>
-        <button id="off">Apagar</button>
+        <button id="off" class="danger">Apagar</button>
       </div>
     </div>
+  </section>
+
+  <!-- Pantalla -->
+  <section id="tab-screen" class="hidden">
+    <div id="screen-on">
+      <div class="screen" id="screen">
+        <img id="shot" alt="Pantalla del PC">
+        <div class="wait" id="screen-wait">Conectando con la pantalla…</div>
+        <button class="exit" id="exit-full">Salir</button>
+      </div>
+      <div class="bar-row needs-input">
+        <button id="s-left">Clic</button>
+        <button id="s-right">Clic derecho</button>
+        <button id="s-full">Pantalla completa</button>
+      </div>
+      <div class="bar-row" id="full-only">
+        <button id="s-full2">Pantalla completa</button>
+      </div>
+      <p class="hint needs-input">Desliza sobre la imagen para mover el puntero, toca para hacer clic, dos dedos para desplazar.</p>
+    </div>
+    <p class="msg hidden" id="no-screen">Ver la pantalla está apagado.<br>Actívalo en el PC: Ajustes → Móvil → <b>Ver la pantalla</b>.</p>
   </section>
 
   <!-- Mouse -->
   <section id="tab-mouse" class="hidden">
     <div class="needs-input">
       <div class="pad" id="pad">Desliza un dedo para mover · toca para clic<br>dos dedos: desplazar · toque con dos dedos: clic derecho</div>
-      <div class="buttons">
+      <div class="bar-row">
         <button id="left">Izquierdo</button>
         <button id="hold">Mantener</button>
         <button id="right">Derecho</button>
@@ -113,9 +202,9 @@
   <section id="tab-keys" class="hidden">
     <div class="needs-input">
       <div class="card">
-        <label for="typed">Escribir en el PC (donde esté el cursor)</label>
+        <p class="label"><label for="typed">Escribir en el PC, donde esté el cursor</label></p>
         <form id="type-form">
-          <textarea id="typed" rows="2" maxlength="500" placeholder="Escribe o dicta con el teclado…"></textarea>
+          <textarea id="typed" rows="2" maxlength="500" placeholder="Escribe o dicta con el teclado del móvil"></textarea>
           <button class="go">Enviar</button>
         </form>
       </div>
@@ -155,15 +244,19 @@
   </section>
   <p class="msg hidden" id="no-input">El mouse y el teclado están apagados.<br>Actívalos en el PC: Ajustes → Móvil → <b>Mouse y teclado</b>.</p>
 </div>
+
 <nav class="tabs" id="tabs">
-  <button data-tab="home" class="sel">Nala</button>
-  <button data-tab="mouse">Mouse</button>
-  <button data-tab="keys">Teclado</button>
+  <button data-tab="home" class="sel"><span>🐾</span>Inicio</button>
+  <button data-tab="screen"><span>🖥️</span>Pantalla</button>
+  <button data-tab="mouse"><span>🖱️</span>Mouse</button>
+  <button data-tab="keys"><span>⌨️</span>Teclado</button>
 </nav>
+
 <script>
   const token = new URLSearchParams(location.search).get('t') || '';
   const $ = (id) => document.getElementById(id);
   let inputEnabled = false;
+  let screenEnabled = false;
   let tab = 'home';
 
   async function api(path, body) {
@@ -176,37 +269,74 @@
     return r.json();
   }
   function lost() {
-    $('app').innerHTML = '<p class="msg">Este enlace ya no vale. Escanea el código QR de Ajustes → Móvil otra vez.</p>';
+    $('app').innerHTML = '<p class="msg">Este enlace ya no vale. Escanea otra vez el código QR de Ajustes → Móvil en el PC.</p>';
     $('tabs').classList.add('hidden');
+    $('dot').classList.add('off');
+    stopScreen();
   }
 
   // ---------- Pestañas ----------
   function showTab(name) {
     tab = name;
-    for (const t of ['home', 'mouse', 'keys']) $('tab-' + t).classList.toggle('hidden', t !== name);
+    for (const t of ['home', 'screen', 'mouse', 'keys']) $('tab-' + t).classList.toggle('hidden', t !== name);
     document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === name));
-    const needs = name !== 'home';
+    const needs = name === 'mouse' || name === 'keys';
     $('no-input').classList.toggle('hidden', !needs || inputEnabled);
     document.querySelectorAll('.needs-input').forEach((e) => e.classList.toggle('hidden', !inputEnabled));
+    $('full-only').classList.toggle('hidden', inputEnabled);
+    $('screen-on').classList.toggle('hidden', !screenEnabled);
+    $('no-screen').classList.toggle('hidden', screenEnabled);
+    if (name === 'screen' && screenEnabled) startScreen(); else stopScreen();
   }
   document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
   // ---------- Estado ----------
+  let media = null, clockOffset = 0, volDragging = false;
+  const fmt = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  function tickProgress() {
+    const m = media;
+    const show = !!(m && m.durationMs > 0);
+    $('bar-wrap').classList.toggle('hidden', !show);
+    $('times').classList.toggle('hidden', !show);
+    if (!show) return;
+    const pos = Math.min(m.durationMs, m.positionMs + (m.playing ? Date.now() - clockOffset - m.sampledAt : 0));
+    $('bar').style.width = (100 * pos / m.durationMs).toFixed(2) + '%';
+    $('pos').textContent = fmt(pos);
+    $('dur').textContent = fmt(m.durationMs);
+  }
   async function refresh() {
     try {
       const s = await api('/api/state');
-      const m = s.media;
+      $('dot').classList.remove('off');
+      clockOffset = Date.now() - (s.now || Date.now());
+      const m = media = s.media;
       $('title').textContent = m ? (m.title || m.app) : 'Nada sonando';
-      $('artist').textContent = m ? m.artist : '';
+      $('artist').textContent = m ? (m.artist || '') : 'Pon música en el PC y la verás aquí';
       $('play').textContent = m && m.playing ? '⏸' : '▶';
-      if (m && m.art) $('art').src = m.art; else $('art').removeAttribute('src');
-      if (s.input !== inputEnabled) { inputEnabled = !!s.input; showTab(tab); }
-    } catch (e) { if (e.message === 'auth') { lost(); clearInterval(timer); } }
+      if (m && m.art) {
+        if ($('art').getAttribute('src') !== m.art) { $('art').src = m.art; $('art-bg').style.backgroundImage = 'url("' + m.art + '")'; }
+      } else { $('art').removeAttribute('src'); $('art-bg').style.backgroundImage = ''; }
+      $('now').classList.toggle('has-art', !!(m && m.art));
+      tickProgress();
+      if (typeof s.volume === 'number' && !volDragging) { $('vol').value = s.volume; $('vol-out').textContent = s.volume; }
+      const b = s.battery;
+      $('battery').classList.toggle('hidden', !b || b.percent == null);
+      if (b && b.percent != null) $('battery').textContent = (b.charging ? '⚡ ' : '🔋 ') + b.percent + ' %';
+      const inp = !!s.input, scr = !!s.screen;
+      if (inp !== inputEnabled || scr !== screenEnabled) { inputEnabled = inp; screenEnabled = scr; showTab(tab); }
+    } catch (e) {
+      if (e.message === 'auth') { lost(); clearInterval(timer); } else $('dot').classList.add('off');
+    }
   }
+  setInterval(tickProgress, 1000);
   document.querySelectorAll('[data-media]').forEach((b) =>
     b.addEventListener('click', () => api('/api/media/' + b.dataset.media, {}).then(() => setTimeout(refresh, 400)).catch(() => {})),
   );
-  $('vol').addEventListener('change', (e) => api('/api/volume', { level: Number(e.target.value) }).catch(() => {}));
+  $('vol').addEventListener('input', (e) => { volDragging = true; $('vol-out').textContent = e.target.value; });
+  $('vol').addEventListener('change', (e) => {
+    volDragging = false;
+    api('/api/volume', { level: Number(e.target.value) }).catch(() => {});
+  });
 
   // ---------- Hablar con Nala ----------
   async function say(text) {
@@ -216,7 +346,7 @@
       const r = await api('/api/say', { text });
       $('reply').textContent = r.text;
       if (!r.ok) $('reply').className = 'reply err';
-    } catch (e) { $('reply').textContent = 'No pude hablar con Nala'; $('reply').className = 'reply err'; }
+    } catch (e) { $('reply').textContent = 'No pude hablar con Nala. Revisa que el PC siga encendido y en la misma Wi‑Fi.'; $('reply').className = 'reply err'; }
   }
   $('form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -311,47 +441,57 @@
   }
   function send(ev) { queue.push(ev); flush(); }
 
-  const pad = $('pad');
-  let touches = {}, start = 0, moved = 0, maxFingers = 0, last = null;
   const speed = () => Number($('speed').value);
   function center(list) {
     let x = 0, y = 0;
     for (const t of list) { x += t.clientX; y += t.clientY; }
     return { x: x / list.length, y: y / list.length };
   }
-  pad.addEventListener('touchstart', (e) => {
-    e.preventDefault();
-    if (e.touches.length === 1) { start = Date.now(); moved = 0; maxFingers = 0; }
-    maxFingers = Math.max(maxFingers, e.touches.length);
-    last = center(e.touches);
-    pad.classList.add('active');
-  }, { passive: false });
-  pad.addEventListener('touchmove', (e) => {
-    e.preventDefault();
-    const c = center(e.touches);
-    const dx = c.x - last.x, dy = c.y - last.y;
-    last = c;
-    moved += Math.abs(dx) + Math.abs(dy);
-    if (e.touches.length >= 2) {
-      // Dos dedos: desplazamiento natural (los dedos arrastran el contenido).
-      pending.wheel += dy * 4;
-    } else {
-      const v = Math.hypot(dx, dy);
-      const gain = speed() * (1 + Math.min(v, 30) / 12);
-      pending.dx += dx * gain;
-      pending.dy += dy * gain;
-    }
-    flush();
-  }, { passive: false });
-  pad.addEventListener('touchend', (e) => {
-    e.preventDefault();
-    if (e.touches.length > 0) { last = center(e.touches); return; }
-    pad.classList.remove('active');
-    if (Date.now() - start < 250 && moved < 10) send({ t: 'click', b: maxFingers >= 2 ? 'right' : 'left' });
-  }, { passive: false });
+  // Convierte un elemento en touchpad, como un mouse inalámbrico.
+  function touchpad(el) {
+    let start = 0, moved = 0, maxFingers = 0, last = null;
+    el.addEventListener('touchstart', (e) => {
+      if (!inputEnabled || e.target.tagName === 'BUTTON') return;
+      e.preventDefault();
+      if (e.touches.length === 1) { start = Date.now(); moved = 0; maxFingers = 0; }
+      maxFingers = Math.max(maxFingers, e.touches.length);
+      last = center(e.touches);
+      el.classList.add('active');
+    }, { passive: false });
+    el.addEventListener('touchmove', (e) => {
+      if (!inputEnabled || !last) return;
+      e.preventDefault();
+      const c = center(e.touches);
+      const dx = c.x - last.x, dy = c.y - last.y;
+      last = c;
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (e.touches.length >= 2) {
+        // Dos dedos: desplazamiento natural (los dedos arrastran el contenido).
+        pending.wheel += dy * 4;
+      } else {
+        const v = Math.hypot(dx, dy);
+        const gain = speed() * (1 + Math.min(v, 30) / 12);
+        pending.dx += dx * gain;
+        pending.dy += dy * gain;
+      }
+      flush();
+    }, { passive: false });
+    el.addEventListener('touchend', (e) => {
+      if (!inputEnabled || !last) return;
+      e.preventDefault();
+      if (e.touches.length > 0) { last = center(e.touches); return; }
+      last = null;
+      el.classList.remove('active');
+      if (Date.now() - start < 250 && moved < 10) send({ t: 'click', b: maxFingers >= 2 ? 'right' : 'left' });
+    }, { passive: false });
+  }
+  touchpad($('pad'));
+  touchpad($('screen'));
 
   $('left').addEventListener('click', () => send({ t: 'click', b: 'left' }));
   $('right').addEventListener('click', () => send({ t: 'click', b: 'right' }));
+  $('s-left').addEventListener('click', () => send({ t: 'click', b: 'left' }));
+  $('s-right').addEventListener('click', () => send({ t: 'click', b: 'right' }));
   let holding = false;
   $('hold').addEventListener('click', () => {
     holding = !holding;
@@ -366,6 +506,60 @@
     const t = $('typed').value;
     if (t) { send({ t: 'text', s: t }); $('typed').value = ''; }
   });
+
+  // ---------- Pantalla del PC ----------
+  // Una imagen tras otra (unas 8 por segundo); se para al cambiar de pestaña o bloquear el móvil.
+  const FRAME_MS = 125;
+  let streaming = false, shotUrl = null;
+  function frameWidth() {
+    const full = !!document.fullscreenElement;
+    const css = full ? Math.max(screen.width, screen.height) : $('screen').clientWidth || 360;
+    return Math.round(Math.min(1600, css * Math.min(window.devicePixelRatio || 1, 2)));
+  }
+  async function screenLoop() {
+    while (streaming) {
+      const t0 = Date.now();
+      try {
+        const r = await fetch('/api/screen?w=' + frameWidth(), { headers: { 'X-Nala-Token': token } });
+        if (r.status === 401) { lost(); return; }
+        if (r.status === 403) { screenEnabled = false; showTab(tab); return; }
+        if (r.ok) {
+          const url = URL.createObjectURL(await r.blob());
+          $('shot').src = url;
+          if (shotUrl) URL.revokeObjectURL(shotUrl);
+          shotUrl = url;
+          $('screen-wait').classList.add('hidden');
+        } else {
+          await new Promise((ok) => setTimeout(ok, 1000));
+        }
+      } catch (e) {
+        $('screen-wait').textContent = 'Sin conexión con el PC. Reintentando…';
+        $('screen-wait').classList.remove('hidden');
+        await new Promise((ok) => setTimeout(ok, 1500));
+      }
+      const wait = FRAME_MS - (Date.now() - t0);
+      if (wait > 0) await new Promise((ok) => setTimeout(ok, wait));
+    }
+  }
+  function startScreen() {
+    if (streaming || document.hidden) return;
+    streaming = true;
+    $('screen-wait').textContent = 'Conectando con la pantalla…';
+    screenLoop();
+  }
+  function stopScreen() { streaming = false; }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopScreen(); else if (tab === 'screen' && screenEnabled) startScreen();
+  });
+  async function fullScreen() {
+    try {
+      await $('screen').requestFullscreen();
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape').catch(() => {});
+    } catch (e) {}
+  }
+  $('s-full').addEventListener('click', fullScreen);
+  $('s-full2').addEventListener('click', fullScreen);
+  $('exit-full').addEventListener('click', () => document.exitFullscreen().catch(() => {}));
 
   refresh();
   const timer = setInterval(refresh, 2000);

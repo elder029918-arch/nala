@@ -47,6 +47,9 @@
   <Row label="Mouse y teclado" hint="El móvil mueve el puntero, hace clic y escribe en el PC. Quien tenga el enlace controla el equipo">
     <input type="checkbox" bind:checked={form.s.remote.input} onchange={save} />
   </Row>
+  <Row label="Ver la pantalla" hint="El móvil ve en vivo lo que hay en la pantalla principal (sin sonido). Mientras alguien la mira, Nala te avisa en el PC">
+    <input type="checkbox" bind:checked={form.s.remote.screen} onchange={save} />
+  </Row>
   {#if info}
     <div class="qr">
       <!-- SVG generado en Rust a partir de la dirección local; no viene de fuera. -->

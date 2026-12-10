@@ -62,6 +62,16 @@ export function alertToast(ev: AlertEvent, now: number): Mapped | null {
   }
 }
 
+/** El móvil empezó o dejó de ver la pantalla (privacidad: siempre se avisa). */
+export function screenToast(on: boolean, now: number): Toast {
+  return {
+    kind: 'screen',
+    icon: '📱',
+    text: on ? 'Tu móvil está viendo la pantalla' : 'El móvil dejó de ver la pantalla',
+    until: now + 4000,
+  };
+}
+
 const BATTERY: Record<BatteryEvent, { icon: string; key: Parameters<typeof t>[0] }> = {
   Low: { icon: '🪫', key: 'alertBatteryLow' },
   Critical: { icon: '🪫', key: 'alertBatteryCritical' },

@@ -16,6 +16,14 @@ fn emit<T: serde::Serialize + Clone + std::fmt::Debug>(app: &AppHandle, event: &
 }
 
 /// Arranca los hilos de HUD (250 ms), brillo (1 s) y red (3 s).
+/// Último volumen leído (0..=100); `u8::MAX` si aún no se sabe o no hay salida de audio.
+static VOLUME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(u8::MAX);
+
+/// Volumen actual del sistema (para la página del móvil). Silenciado cuenta como 0.
+pub fn current_volume() -> Option<u8> {
+    Some(VOLUME.load(std::sync::atomic::Ordering::Relaxed)).filter(|v| *v <= 100)
+}
+
 /// Volumen del sistema para el asistente.
 pub fn set_volume(action: &crate::assistant::intent::VolumeAction) {
     #[cfg(windows)]
@@ -44,7 +52,10 @@ pub fn spawn(app: AppHandle) {
                         emit(&a, "nala://alert", ev);
                     }
                 }
-                for ev in hud.update(&win::sample(audio.as_ref())) {
+                let sample = win::sample(audio.as_ref());
+                let level = sample.volume.map(|v| if sample.muted { 0 } else { (v * 100.0).round() as u8 }).unwrap_or(u8::MAX);
+                VOLUME.store(level, std::sync::atomic::Ordering::Relaxed);
+                for ev in hud.update(&sample) {
                     emit(&a, "nala://hud", ev);
                 }
                 tick += 1;

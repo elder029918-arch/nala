@@ -1,6 +1,6 @@
 //! OCR con Ctrl+Alt+T: eliges un área de la pantalla y su texto se copia (Windows.Media.Ocr).
 #[cfg(windows)]
-mod capture;
+pub mod capture;
 #[cfg(windows)]
 mod engine;
 pub mod geom;

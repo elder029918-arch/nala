@@ -217,6 +217,8 @@ pub struct RemoteSettings {
     pub token: String,
     /// Mouse y teclado desde el móvil. Apagado por defecto (aparte del control normal).
     pub input: bool,
+    /// Ver la pantalla del PC en el móvil. Apagado por defecto (aparte de lo demás).
+    pub screen: bool,
 }
 
 /// Atajos de voz que ofrece Ajustes (Ctrl+Espacio choca con VS Code y el IME).
@@ -757,6 +759,7 @@ mod tests {
     fn remote_is_off_by_default() {
         let r = Settings::default().remote;
         assert!(!r.input, "el mouse y el teclado también empiezan apagados");
+        assert!(!r.screen, "ver la pantalla también empieza apagado");
         assert!(!r.enabled);
         assert_eq!(r.token, "");
     }

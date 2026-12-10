@@ -3,6 +3,7 @@
 //! Los textos que llegan del móvil no se guardan ni se escriben en logs.
 pub mod auth;
 pub mod http;
+pub mod screen;
 pub mod tls;
 
 use std::io::{BufReader, Read, Write};
@@ -22,6 +23,8 @@ pub const MAX_SAY: usize = 500;
 pub const INPUT_PER_SECOND: u32 = 150;
 /// Eventos por petición a /api/input.
 pub const MAX_EVENTS: usize = 32;
+/// Imágenes de la pantalla por segundo como máximo.
+pub const SCREEN_PER_SECOND: u32 = 15;
 /// Conexiones abiertas a la vez.
 pub const MAX_CONNS: usize = 16;
 
@@ -35,6 +38,10 @@ pub trait Backend: Send + Sync {
     /// "Mouse y teclado" activado en Ajustes.
     fn input_enabled(&self) -> bool;
     fn input(&self, ev: &InputEvent) -> bool;
+    /// "Ver la pantalla" activado en Ajustes.
+    fn screen_enabled(&self) -> bool;
+    /// JPEG de la pantalla principal de unos `width` px de ancho.
+    fn screen(&self, width: u32) -> Option<Vec<u8>>;
 }
 
 /// Todo lo que comparten las conexiones.
@@ -43,6 +50,7 @@ pub struct Ctx {
     pub backend: Arc<dyn Backend>,
     limit: Mutex<auth::RateLimit>,
     input_limit: Mutex<auth::RateLimit>,
+    screen_limit: Mutex<auth::RateLimit>,
     conns: AtomicUsize,
 }
 
@@ -53,6 +61,7 @@ impl Ctx {
             backend,
             limit: Mutex::new(auth::RateLimit::new(auth::PER_SECOND)),
             input_limit: Mutex::new(auth::RateLimit::new(INPUT_PER_SECOND)),
+            screen_limit: Mutex::new(auth::RateLimit::new(SCREEN_PER_SECOND)),
             conns: AtomicUsize::new(0),
         }
     }
@@ -155,12 +164,22 @@ fn fail(code: u16, msg: &str) -> (u16, &'static str, Vec<u8>) {
     json(code, serde_json::json!({ "ok": false, "text": msg }))
 }
 
+/// Valor de `name` en la parte `?…` de la ruta.
+fn query<'a>(target: &'a str, name: &str) -> Option<&'a str> {
+    let (_, q) = target.split_once('?')?;
+    q.split('&').find_map(|kv| kv.split_once('=').filter(|(k, _)| *k == name).map(|(_, v)| v))
+}
+
 fn now_ms() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
 }
 
 fn handle(req: &http::Request, ctx: &Ctx) -> (u16, &'static str, Vec<u8>) {
-    let limit = if req.path == "/api/input" { &ctx.input_limit } else { &ctx.limit };
+    let limit = match req.path.as_str() {
+        "/api/input" => &ctx.input_limit,
+        "/api/screen" => &ctx.screen_limit,
+        _ => &ctx.limit,
+    };
     if !limit.lock().unwrap().allow(now_ms()) {
         return fail(429, "Demasiadas peticiones");
     }
@@ -181,6 +200,16 @@ fn handle(req: &http::Request, ctx: &Ctx) -> (u16, &'static str, Vec<u8>) {
             let mut s = backend.state();
             s["input"] = serde_json::json!(backend.input_enabled());
             json(200, s)
+        }
+        ("GET", "/api/screen") => {
+            if !backend.screen_enabled() {
+                return fail(403, "Activa «Ver la pantalla» en Ajustes → Móvil, en el PC");
+            }
+            let width = query(&req.target, "w").and_then(|w| w.parse().ok()).unwrap_or(screen::DEFAULT_WIDTH);
+            match backend.screen(width) {
+                Some(jpeg) => (200, "image/jpeg", jpeg),
+                None => fail(503, "No pude ver la pantalla"),
+            }
         }
         ("GET", "/api/apps") => json(200, serde_json::json!(backend.apps())),
         ("POST", p) if p.starts_with("/api/media/") => {
@@ -237,10 +266,17 @@ impl Backend for AppBackend {
     fn state(&self) -> serde_json::Value {
         use tauri::Manager;
         let media = self.0.state::<crate::media::MediaHolder>().0.lock().unwrap().clone();
+        let power = *self.0.state::<crate::battery::PowerState>().0.lock().unwrap();
+        let screen = self.screen_enabled();
         serde_json::json!({
             "media": media.map(|m| serde_json::json!({
-                "title": m.title, "artist": m.artist, "app": m.app, "playing": m.playing, "art": m.art,
+                "title": m.title, "artist": m.artist, "album": m.album, "app": m.app, "playing": m.playing, "art": m.art,
+                "durationMs": m.duration_ms, "positionMs": m.position_ms, "sampledAt": m.sampled_at,
             })),
+            "battery": power.filter(|p| p.has_battery).map(|p| serde_json::json!({ "percent": p.percent, "charging": p.ac })),
+            "volume": crate::hud::current_volume(),
+            "screen": screen,
+            "now": now_ms(),
         })
     }
     fn apps(&self) -> Vec<String> {
@@ -264,6 +300,33 @@ impl Backend for AppBackend {
     fn input(&self, ev: &InputEvent) -> bool {
         crate::input::send(ev)
     }
+    fn screen_enabled(&self) -> bool {
+        use tauri::Manager;
+        self.0.state::<crate::settings::SettingsState>().0.lock().unwrap().remote.screen
+    }
+    fn screen(&self, width: u32) -> Option<Vec<u8>> {
+        watching(&self.0);
+        screen::frame(width)
+    }
+}
+
+static WATCH: Mutex<screen::Watch> = Mutex::new(screen::Watch::new());
+
+/// Avisa en el PC cuando el móvil empieza a mirar la pantalla, y cuando deja de hacerlo.
+fn watching(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    if !WATCH.lock().unwrap().frame(now_ms()) {
+        return;
+    }
+    let _ = app.emit("nala://remote-screen", true);
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(1));
+        if WATCH.lock().unwrap().idle(now_ms()) {
+            let _ = app.emit("nala://remote-screen", false);
+            return;
+        }
+    });
 }
 
 /// Arranca o para el servidor según el ajuste; crea el token la primera vez.
@@ -396,6 +459,8 @@ mod tests {
     #[derive(Default)]
     struct Fake {
         input: bool,
+        screen: bool,
+        widths: Mutex<Vec<u32>>,
         got: Mutex<Vec<InputEvent>>,
     }
     impl Backend for Fake {
@@ -416,6 +481,13 @@ mod tests {
         fn input(&self, ev: &InputEvent) -> bool {
             self.got.lock().unwrap().push(ev.clone());
             true
+        }
+        fn screen_enabled(&self) -> bool {
+            self.screen
+        }
+        fn screen(&self, width: u32) -> Option<Vec<u8>> {
+            self.widths.lock().unwrap().push(width);
+            Some(vec![0xFF, 0xD8, 0xFF, 0xD9])
         }
     }
 
@@ -521,6 +593,35 @@ Connection: close
         assert_eq!(status(port, post("/api/input", r#"{"t":"key","k":"rm -rf"}"#).as_bytes()), 400);
         let got = fake.got.lock().unwrap().clone();
         assert_eq!(got, vec![InputEvent::Move { dx: 5, dy: -3 }, InputEvent::Click { button: crate::input::Button::Right, double: false }]);
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    fn get(path: &str) -> String {
+        format!("GET {path} HTTP/1.1\r\nHost: x\r\nX-Nala-Token: secreto\r\nConnection: close\r\n\r\n")
+    }
+
+    #[test]
+    fn screen_is_refused_until_enabled_in_settings() {
+        let (port, stop) = start();
+        assert_eq!(status(port, get("/api/screen?w=800").as_bytes()), 403);
+        stop.store(true, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn screen_sends_a_jpeg_of_the_asked_width() {
+        let fake = Arc::new(Fake { screen: true, ..Default::default() });
+        let (port, stop) = start_with(fake.clone(), None);
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        c.write_all(get("/api/screen?w=800").as_bytes()).unwrap();
+        let mut out = Vec::new();
+        let _ = c.read_to_end(&mut out);
+        let text = String::from_utf8_lossy(&out);
+        assert!(text.starts_with("HTTP/1.1 200"), "{text}");
+        assert!(text.contains("Content-Type: image/jpeg"));
+        assert!(out.ends_with(&[0xFF, 0xD8, 0xFF, 0xD9]));
+        assert_eq!(status(port, get("/api/screen").as_bytes()), 200, "sin ancho usa uno por defecto");
+        assert_eq!(*fake.widths.lock().unwrap(), vec![800, screen::DEFAULT_WIDTH]);
         stop.store(true, Ordering::Relaxed);
     }
 

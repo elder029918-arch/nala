@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { get, writable } from 'svelte/store';
 import { settings } from '../lib/settings';
 import { push, expire, type Toast } from './toasts';
-import { hudToast, alertToast, batteryToast, type Mapped, type HudEvent, type AlertEvent, type BatteryEvent } from './toastMap';
+import { hudToast, alertToast, batteryToast, screenToast, type Mapped, type HudEvent, type AlertEvent, type BatteryEvent } from './toastMap';
 
 export const toasts = writable<Toast[]>([]);
 let fullscreen = false;
@@ -51,6 +51,11 @@ export async function initToasts(): Promise<void> {
     if (fullscreen) toasts.set([]);
   });
   await listen<HudEvent>('nala://hud', (e) => add(hudToast(e.payload, Date.now())));
+  // Aviso de privacidad: sale aunque haya una app a pantalla completa y no se puede apagar.
+  await listen<boolean>('nala://remote-screen', (e) => {
+    toasts.update((q) => push(q, screenToast(e.payload, Date.now()), { fullscreen: false, enabled: true }));
+    ensureTimer();
+  });
   await listen<AlertEvent>('nala://alert', (e) => add(alertToast(e.payload, Date.now())));
   await listen<{ hasBattery: boolean; events: BatteryEvent[] }>('nala://battery', (e) => {
     if (!e.payload.hasBattery) return;

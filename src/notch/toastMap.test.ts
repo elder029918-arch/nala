@@ -1,4 +1,9 @@
-import { hudToast, alertToast, batteryToast } from './toastMap';
+import { hudToast, alertToast, batteryToast, screenToast } from './toastMap';
+
+test('aviso cuando el móvil empieza y deja de ver la pantalla', () => {
+  expect(screenToast(true, 0)).toMatchObject({ kind: 'screen', icon: '📱', text: 'Tu móvil está viendo la pantalla', until: 4000 });
+  expect(screenToast(false, 0).text).toBe('El móvil dejó de ver la pantalla');
+});
 
 test('volumen con barra y silencio', () => {
   const v = hudToast({ kind: 'volume', value: 0.42, muted: false }, 0)!;
