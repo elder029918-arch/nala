@@ -29,6 +29,8 @@
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
     <uap3:Capability Name="userNotificationListener" />
+    <!-- Escuchar «oye Nala» y dictar: sin esto Windows puede negarle el micrófono al paquete. -->
+    <DeviceCapability Name="microphone" />
   </Capabilities>
   <Applications>
     <Application Id="Nala" Executable="nala.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">

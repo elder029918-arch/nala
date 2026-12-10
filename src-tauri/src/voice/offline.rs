@@ -196,6 +196,12 @@ pub fn spawn_wake(app: tauri::AppHandle) {
     let _ = app;
 }
 
+/// Espera antes de reintentar la escucha tras `n` fallos seguidos: 1, 2, 4, 8, 16 y luego 30 s.
+/// Un fallo suele ser pasajero (micrófono ocupado un instante, el servicio de audio reiniciándose).
+pub fn retry_delay(n: u32) -> std::time::Duration {
+    std::time::Duration::from_secs((1u64 << n.saturating_sub(1).min(5)).min(30))
+}
+
 #[cfg(windows)]
 mod win {
     use super::*;
@@ -298,10 +304,18 @@ mod win {
         Ok(Listening { rec, ended })
     }
 
+    /// Para la escucha sin quedarse colgado: si el micrófono desapareció, StopAsync puede no
+    /// terminar nunca, así que se espera como mucho 2 s.
     fn stop(l: Listening) {
-        if let Ok(s) = l.rec.ContinuousRecognitionSession() {
-            let _ = s.StopAsync().and_then(|op| op.join());
+        use windows_future::AsyncStatus;
+        let Ok(op) = l.rec.ContinuousRecognitionSession().and_then(|s| s.StopAsync()) else { return };
+        for _ in 0..40 {
+            if op.Status().map_or(true, |st| st != AsyncStatus::Started) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(50));
         }
+        let _ = op.Cancel();
     }
 
     pub fn wake_loop(app: tauri::AppHandle) {
@@ -309,6 +323,7 @@ mod win {
             let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
         }
         let mut current: Option<Listening> = None;
+        let mut failures = 0u32;
         loop {
             std::thread::sleep(Duration::from_secs(1));
             let v = app.state::<crate::settings::SettingsState>().0.lock().unwrap().voice.clone();
@@ -320,16 +335,18 @@ mod win {
                 (true, false) => match spanish() {
                     Some(tag) => match start(&app, &tag) {
                         Ok(l) => {
+                            failures = 0;
                             current = Some(l);
                             set_wake(|w| {
                                 w.state = "listening";
                                 w.lang = Some(tag);
                             });
                         }
-                        // Sin permiso de micrófono o sin micrófono: sin errores en bucle.
+                        // Micrófono ocupado o sin permiso: se reintenta pronto y cada vez más espaciado.
                         Err(_) => {
+                            failures += 1;
                             set_wake(|w| w.state = "error");
-                            std::thread::sleep(Duration::from_secs(30));
+                            std::thread::sleep(retry_delay(failures));
                         }
                     },
                     None => {
@@ -356,6 +373,12 @@ mod win {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wake_retries_fast_after_an_error_and_backs_off_up_to_30_s() {
+        let d: Vec<u64> = (1..=7).map(|n| retry_delay(n).as_secs()).collect();
+        assert_eq!(d, vec![1, 2, 4, 8, 16, 30, 30]);
+    }
 
     #[test]
     fn wake_phrases_include_bare_wake_and_one_breath_orders() {

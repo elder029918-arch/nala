@@ -151,7 +151,8 @@ pub fn level(chunk: &[i16]) -> f32 {
 }
 
 /// Por encima de este nivel se considera que hay voz.
-const VOICE_LEVEL: f32 = 0.045;
+// Unos -32 dBFS: la voz suave de un micrófono de portátil (-30 dBFS) cuenta, el ruido de la sala no.
+const VOICE_LEVEL: f32 = 0.025;
 
 #[cfg(test)]
 mod tests {
@@ -204,6 +205,20 @@ mod tests {
         assert_eq!(&w[8..12], b"WAVE");
         assert_eq!(w.len(), 44 + 6);
         assert_eq!(u32::from_le_bytes(w[24..28].try_into().unwrap()), RATE);
+    }
+
+    #[test]
+    fn quiet_speech_of_a_laptop_mic_still_counts_as_voice() {
+        // Voz suave en un micrófono de portátil: unos -30 dBFS (RMS 0,032). No debe cortarse la frase.
+        let soft: Vec<i16> = (0..1600).map(|i| ((i as f32 * 0.2).sin() * 0.045 * i16::MAX as f32) as i16).collect();
+        let mut s = Silence::new();
+        assert!(!s.push(&soft));
+        assert!(s.heard, "la voz suave cuenta como voz");
+        // El ruido de fondo de la sala (unos -45 dBFS) no.
+        let hum: Vec<i16> = (0..1600).map(|i| ((i as f32 * 0.2).sin() * 0.008 * i16::MAX as f32) as i16).collect();
+        let mut q = Silence::new();
+        q.push(&hum);
+        assert!(!q.heard, "el ruido de fondo no cuenta como voz");
     }
 
     #[test]

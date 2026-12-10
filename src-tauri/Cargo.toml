@@ -1,6 +1,6 @@
 [package]
 name = "nala"
-version = "0.9.7"
+version = "0.9.8"
 description = "Nala, un notch con mascota para Windows"
 authors = ["Elder"]
 edition = "2024"
@@ -34,6 +34,7 @@ rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pe
 [target.'cfg(windows)'.dependencies]
 windows-core = "0.62"
 windows-collections = "0.3"
+windows-future = "0.3"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_UI_WindowsAndMessaging",

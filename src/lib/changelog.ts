@@ -6,6 +6,7 @@ export const CHANGELOG: Record<string, string[]> = {
   '0.4.0': ['Estantería: arrastra archivos al notch', 'Historial del portapapeles', 'OCR con Ctrl + Alt + T'],
   '0.5.0': ['Pregúntale a Nala con Ctrl + Alt + Space', 'Matemática y divisas en el chat', 'Traducción con Tab'],
   '0.6.0': ['Clima de tu ciudad', 'Horas de oración calculadas en tu PC', 'Página de widgets: reloj mundial, luna, cuenta atrás y más'],
+  '0.9.8': ['«Oye Nala» vuelve a escuchar enseguida si el micrófono falla un momento', 'Nala tiene permiso de micrófono propio en Windows', 'Ya no corta las frases cuando hablas bajito'],
   '0.9.7': ['La app de Android ya abre en todos los móviles y muestra las confirmaciones'],
   '0.9.6': ['App de Nala para Android: escanea el código de Ajustes → Móvil y controla el PC'],
   '0.9.5': ['Notch abierto más pequeño y con un diseño nuevo de música', 'Barra de iconos de página con acceso a Ajustes', 'Ajustes con iconos nuevos'],
